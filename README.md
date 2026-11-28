@@ -4,8 +4,8 @@ Automatically produces two narrated videos every NYSE trading day:
 
 | Video | Ready by (ET) | Length | Content |
 |---|---|---|---|
-| Pre-market briefing | 8:00 AM | ~2.5 min | Stock futures, overnight Asia/Europe, rates/dollar/oil/gold/bitcoin, pre-market movers, earnings today, headlines |
-| Market recap | 5:00 PM | ~3 min | Index closes, S&P 500 intraday chart, sector scorecard, top gainers/losers, macro, headlines |
+| Pre-market briefing | 8:00 AM | 3 min | Stock futures, overnight Asia/Europe, rates/dollar/oil/gold/bitcoin, pre-market movers, earnings today, headlines |
+| Market recap | 5:00 PM | 3 min | Index closes, S&P 500 intraday chart, sector scorecard, top gainers/losers, macro, headlines |
 
 Weekends and NYSE holidays are skipped automatically.
 
