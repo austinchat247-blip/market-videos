@@ -131,12 +131,13 @@ def _list(items: list[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + ", and " + items[-1] if items else ""
 
 
-def _news_lines(data, n=4) -> str:
+def _news_lines(data, n=4, with_summary=True) -> str:
     out = []
     for item in data.get("news", [])[:n]:
         src = f"{item['publisher']} reports: " if item.get("publisher") else ""
-        out.append(f"{src}{item['title'].rstrip('.')}." + (f" {item['summary']}" if item.get("summary") else ""))
-    return " ".join(out) or "It was a relatively quiet day for market-moving headlines."
+        summ = f" {item['summary']}" if with_summary and item.get("summary") else ""
+        out.append(f"{src}{item['title'].rstrip('.')}.{summ}")
+    return " ".join(out)
 
 
 def template_script(data: dict) -> dict:
@@ -195,7 +196,16 @@ def template_script(data: dict) -> dict:
                  "In other markets, " + " ".join(
                      f"{q['name']} {'is at' if data['kind']=='premarket' else 'ended at'} {q['price']:,.2f}, {_say_pct(q['pct'])}."
                      for q in data["macro"])))
-    segs.append(("headlines", "Top headlines", "Now the headlines. " + _news_lines(data)))
+    # Fill the headlines segment with as much news as fits the time budget.
+    used = sum(len(c.split()) for _, _, c in segs) + 40  # + outro
+    budget = _word_target(data["kind"]) - used
+    best = "It was a relatively quiet day for market-moving headlines."
+    for n in range(1, 6):
+        for with_summary in (False, True):
+            cand = _news_lines(data, n, with_summary)
+            if cand and len(best.split()) < len(cand.split()) + 3 <= budget:
+                best = cand
+    segs.append(("headlines", "Top headlines", "Now the headlines. " + best))
     segs.append(("outro", config.BRAND,
                  ("That's your recap. Join us tomorrow at eight A M Eastern for the pre-market briefing. "
                   if data["kind"] == "recap" else

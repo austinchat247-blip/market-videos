@@ -6,7 +6,7 @@ ET = ZoneInfo("America/New_York")
 BRAND = "Market Pulse"            # shown on title/outro cards
 CLAUDE_MODEL = "claude-opus-5-5"
 VOICE = "en-US-AndrewNeural"       # any `edge-tts --list-voices` name
-WORDS_PER_MINUTE = 160             # used to size the script
+WORDS_PER_MINUTE = 135             # measured pace of the Edge voice incl. pauses
 
 # Target video lengths in seconds
 TARGET_SECONDS = {"recap": 180, "premarket": 180}
