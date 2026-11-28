@@ -12,11 +12,12 @@ Weekends and NYSE holidays are skipped automatically.
 ## How it works
 
 ```
-yfinance data ──► Claude writes the script ──► Edge neural voice ──► slides (Pillow/matplotlib) ──► ffmpeg MP4
+yfinance data ──► script writer ──► Edge neural voice ──► slides (Pillow/matplotlib) ──► ffmpeg MP4
 ```
 
 - `market_videos/data.py` – pulls quotes, intraday charts, movers and headlines (free, no key)
-- `market_videos/script.py` – Claude (`claude-opus-5-5`) writes a segmented script sized to the target length; falls back to a template script if no API key
+- `market_videos/narrator.py` – free rule-based script writer (anchor-style phrasing, no API key, no cost)
+- `market_videos/script.py` – picks the writer; optionally uses Claude if an `ANTHROPIC_API_KEY` secret is ever added (not required)
 - `market_videos/tts.py` – Microsoft Edge neural TTS (free), auto-adjusts speaking rate to hit the target length
 - `market_videos/slides.py` – draws the 1920×1080 slides
 - `market_videos/render.py` – stitches slides and audio into one MP4
@@ -29,7 +30,7 @@ Each run creates a **GitHub Release** in this repo named `premarket-YYYY-MM-DD` 
 ## Setup
 
 1. Push this folder to a GitHub repo.
-2. Add a repository secret **`ANTHROPIC_API_KEY`** (Settings → Secrets and variables → Actions).
+2. (Optional, paid) add an `ANTHROPIC_API_KEY` secret to have Claude write the scripts. Without it everything runs free.
 3. Make sure Actions are enabled. That's it – the schedule starts on its own.
 
 To make a video on demand: Actions → *Market videos* → *Run workflow* → pick premarket/recap (and optionally a date).

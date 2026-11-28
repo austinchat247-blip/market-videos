@@ -76,7 +76,7 @@ Market data (JSON):
 
 def write_script(data: dict) -> dict:
     if not os.environ.get("ANTHROPIC_API_KEY"):
-        log.warning("ANTHROPIC_API_KEY not set - using template script")
+        log.info("No ANTHROPIC_API_KEY - using the free built-in script writer")
         return template_script(data)
 
     import anthropic
@@ -134,68 +134,19 @@ def _list(items: list[str]) -> str:
 def _news_lines(data, n=4, with_summary=True) -> str:
     out = []
     for item in data.get("news", [])[:n]:
-        src = f"{item['publisher']} reports: " if item.get("publisher") else ""
+        src = f"From {item['publisher']}: " if item.get("publisher") else ""
         summ = f" {item['summary']}" if with_summary and item.get("summary") else ""
         out.append(f"{src}{item['title'].rstrip('.')}.{summ}")
     return " ".join(out)
 
 
 def template_script(data: dict) -> dict:
-    """No-API fallback so a video is still produced (less polished, shorter)."""
+    """Free script (no API key): rule-based anchor-style narration."""
     from datetime import date as _d
+    from .narrator import Narrator
     d = _d.fromisoformat(data["date"]).strftime("%A, %B %-d")
-    segs = []
-    if data["kind"] == "recap":
-        idx = {q["name"]: q for q in data["indices"]}
-        sp = idx.get("S&P 500", {"pct": 0, "price": 0})
-        segs.append(("title", "Here's how stocks finished",
-                     f"Welcome to {config.BRAND}. This is your market recap for {d}. "
-                     f"The S and P 500 finished the session {_say_pct(sp['pct'])}. Let's break down the day."))
-        parts = [f"The {q['name']} closed at {q['price']:,.0f}, {_say_pct(q['pct'])}, a move of {abs(q['change']):,.0f} points."
-                 for q in data["indices"] if q["name"] != "VIX"]
-        vix = idx.get("VIX")
-        if vix:
-            parts.append(f"The VIX volatility index, Wall Street's fear gauge, ended at {vix['price']:.1f}, {_say_pct(vix['pct'])}.")
-        segs.append(("indices", "Major indices", " ".join(parts)))
-        pts = data.get("spx_intraday") or []
-        if pts:
-            hi = max(pts, key=lambda p: p["close"]); lo = min(pts, key=lambda p: p["close"])
-            chart = (f"Here's the S and P 500 through the session. It opened near {pts[0]['close']:,.0f}, "
-                     f"hit a high of {hi['close']:,.0f} around {hi['t']}, and a low of {lo['close']:,.0f} around {lo['t']}, "
-                     f"before finishing near {pts[-1]['close']:,.0f}.")
-        else:
-            chart = "Here's a look at how the S and P 500 traded through the session."
-        segs.append(("chart", "S&P 500 intraday", chart))
-        sec = data["sectors"]
-        up = [x for x in sec if x["pct"] >= 0]
-        segs.append(("sectors", "Sector scorecard",
-                     (f"Across the eleven S and P sectors, {len(up)} finished higher. "
-                      f"Leading the way: {_list([f'{x['name']} {_say_pct(x['pct'])}' for x in sec[:3]])}. "
-                      f"At the bottom: {_list([f'{x['name']} {_say_pct(x['pct'])}' for x in sec[-3:][::-1]])}.") if sec else
-                     "Sector data was unavailable today."))
-        g, l = data["gainers"], data["losers"]
-        segs.append(("movers", "Biggest movers",
-                     f"Among the biggest names, the top gainers were {_list([f'{x['ticker']}, {_say_pct(x['pct'])} to {x['price']:,.2f}' for x in g])}. "
-                     f"On the downside, {_list([f'{x['ticker']}, {_say_pct(x['pct'])} to {x['price']:,.2f}' for x in l])}."))
-    else:
-        segs.append(("title", "What to know before the bell",
-                     f"Good morning, and welcome to {config.BRAND}. Here's what you need to know before the opening bell on {d}."))
-        segs.append(("futures", "Stock futures",
-                     "Let's start with stock futures. " +
-                     " ".join(f"{q['name']} are at {q['price']:,.0f}, {_say_pct(q['pct'])}." for q in data["futures"])))
-        segs.append(("global", "Overseas markets",
-                     "Overseas, " + " ".join(f"the {q['name']} {'closed' if q['ticker'] in ('^N225','^HSI','000001.SS') else 'is trading'} {_say_pct(q['pct'])} at {q['price']:,.0f}."
-                                             for q in data["global"])))
-        mv = data["movers"]
-        txt = ("In pre-market trading among major stocks, " +
-               _list([f"{x['ticker']} is {_say_pct(x['pct'])} at {x['price']:,.2f}" for x in mv]) + ".") if mv else               "Pre-market trading among the biggest names is fairly quiet so far."
-        if data.get("earnings_today"):
-            txt += f" On the earnings calendar today: {_list(data['earnings_today'])}."
-        segs.append(("movers", "Pre-market movers", txt))
-    segs.append(("macro", "Rates, dollar & commodities",
-                 "In other markets, " + " ".join(
-                     f"{q['name']} {'is at' if data['kind']=='premarket' else 'ended at'} {q['price']:,.2f}, {_say_pct(q['pct'])}."
-                     for q in data["macro"])))
+    nar = Narrator(data)
+    segs = nar.recap() if data["kind"] == "recap" else nar.premarket()
     # Fill the headlines segment with as much news as fits the time budget.
     used = sum(len(c.split()) for _, _, c in segs) + 40  # + outro
     budget = _word_target(data["kind"]) - used
@@ -205,7 +156,7 @@ def template_script(data: dict) -> dict:
             cand = _news_lines(data, n, with_summary)
             if cand and len(best.split()) < len(cand.split()) + 3 <= budget:
                 best = cand
-    segs.append(("headlines", "Top headlines", "Now the headlines. " + best))
+    segs.append(("headlines", "Top headlines", "Now, the headlines making news. " + best))
     segs.append(("outro", config.BRAND,
                  ("That's your recap. Join us tomorrow at eight A M Eastern for the pre-market briefing. "
                   if data["kind"] == "recap" else
