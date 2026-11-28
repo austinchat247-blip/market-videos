@@ -55,7 +55,7 @@ def synthesize(segments: list[dict], workdir: Path, target_seconds: float,
     # One correction pass, clamped so the voice never sounds unnatural.
     if abs(total - target_seconds) > 8:
         rate = int(round((total / target_seconds - 1) * 100))
-        rate = max(-12, min(15, rate))
+        rate = max(-20, min(20, rate))
         log.info("narration %.1fs vs target %.0fs -> rate %+d%%", total, target_seconds, rate)
         paths = run(rate)
     return paths
