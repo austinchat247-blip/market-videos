@@ -1,0 +1,7 @@
+yfinance>=0.2.50
+pandas>=2.2
+exchange_calendars>=4.5
+anthropic>=0.70
+edge-tts>=6.1
+matplotlib>=3.8
+pillow>=10.0

@@ -1,0 +1,557 @@
+{
+ "indices": [
+  {
+   "ticker": "^GSPC",
+   "name": "S&P 500",
+   "price": 6012.4,
+   "change": 37.28,
+   "pct": 0.62
+  },
+  {
+   "ticker": "^DJI",
+   "name": "Dow Jones",
+   "price": 44210.1,
+   "change": 137.05,
+   "pct": 0.31
+  },
+  {
+   "ticker": "^IXIC",
+   "name": "Nasdaq",
+   "price": 19480.7,
+   "change": 204.55,
+   "pct": 1.05
+  },
+  {
+   "ticker": "^RUT",
+   "name": "Russell 2000",
+   "price": 2390.2,
+   "change": -10.52,
+   "pct": -0.44
+  },
+  {
+   "ticker": "^VIX",
+   "name": "VIX",
+   "price": 14.2,
+   "change": -0.44,
+   "pct": -3.1
+  }
+ ],
+ "sectors": [
+  {
+   "ticker": "XLF",
+   "name": "Financials",
+   "price": 100,
+   "change": 1.3,
+   "pct": 1.3
+  },
+  {
+   "ticker": "XLC",
+   "name": "Communication",
+   "price": 100,
+   "change": 1.26,
+   "pct": 1.26
+  },
+  {
+   "ticker": "XLB",
+   "name": "Materials",
+   "price": 100,
+   "change": 1.1,
+   "pct": 1.1
+  },
+  {
+   "ticker": "XLV",
+   "name": "Health Care",
+   "price": 100,
+   "change": 1.02,
+   "pct": 1.02
+  },
+  {
+   "ticker": "XLI",
+   "name": "Industrials",
+   "price": 100,
+   "change": 0.65,
+   "pct": 0.65
+  },
+  {
+   "ticker": "XLP",
+   "name": "Cons. Staples",
+   "price": 100,
+   "change": 0.13,
+   "pct": 0.13
+  },
+  {
+   "ticker": "XLE",
+   "name": "Energy",
+   "price": 100,
+   "change": -0.02,
+   "pct": -0.02
+  },
+  {
+   "ticker": "XLY",
+   "name": "Cons. Discretionary",
+   "price": 100,
+   "change": -0.66,
+   "pct": -0.66
+  },
+  {
+   "ticker": "XLK",
+   "name": "Technology",
+   "price": 100,
+   "change": -1.06,
+   "pct": -1.06
+  },
+  {
+   "ticker": "XLU",
+   "name": "Utilities",
+   "price": 100,
+   "change": -1.19,
+   "pct": -1.19
+  },
+  {
+   "ticker": "XLRE",
+   "name": "Real Estate",
+   "price": 100,
+   "change": -1.41,
+   "pct": -1.41
+  }
+ ],
+ "macro": [
+  {
+   "ticker": "^TNX",
+   "name": "10-Yr Yield",
+   "price": 4.21,
+   "change": -0.03,
+   "pct": -0.8
+  },
+  {
+   "ticker": "DX-Y.NYB",
+   "name": "US Dollar",
+   "price": 104.3,
+   "change": 0.1,
+   "pct": 0.1
+  },
+  {
+   "ticker": "CL=F",
+   "name": "Crude Oil",
+   "price": 71.2,
+   "change": -1.0,
+   "pct": -1.4
+  },
+  {
+   "ticker": "GC=F",
+   "name": "Gold",
+   "price": 2655,
+   "change": 15.93,
+   "pct": 0.6
+  },
+  {
+   "ticker": "BTC-USD",
+   "name": "Bitcoin",
+   "price": 96500,
+   "change": 2219.5,
+   "pct": 2.3
+  }
+ ],
+ "gainers": [
+  {
+   "ticker": "NVDA",
+   "name": "NVDA",
+   "price": 142.1,
+   "change": 5.97,
+   "pct": 4.2
+  },
+  {
+   "ticker": "AMD",
+   "name": "AMD",
+   "price": 138.5,
+   "change": 4.99,
+   "pct": 3.6
+  },
+  {
+   "ticker": "TSLA",
+   "name": "TSLA",
+   "price": 352.0,
+   "change": 10.91,
+   "pct": 3.1
+  },
+  {
+   "ticker": "PLTR",
+   "name": "PLTR",
+   "price": 67.3,
+   "change": 1.95,
+   "pct": 2.9
+  },
+  {
+   "ticker": "META",
+   "name": "META",
+   "price": 590.2,
+   "change": 12.98,
+   "pct": 2.2
+  }
+ ],
+ "losers": [
+  {
+   "ticker": "INTC",
+   "name": "INTC",
+   "price": 24.1,
+   "change": -0.92,
+   "pct": -3.8
+  },
+  {
+   "ticker": "BA",
+   "name": "BA",
+   "price": 152.3,
+   "change": -4.11,
+   "pct": -2.7
+  },
+  {
+   "ticker": "NKE",
+   "name": "NKE",
+   "price": 77.4,
+   "change": -1.63,
+   "pct": -2.1
+  },
+  {
+   "ticker": "UNH",
+   "name": "UNH",
+   "price": 601.2,
+   "change": -10.82,
+   "pct": -1.8
+  },
+  {
+   "ticker": "XOM",
+   "name": "XOM",
+   "price": 120.3,
+   "change": -1.8,
+   "pct": -1.5
+  }
+ ],
+ "spx_intraday": [
+  {
+   "t": "09:30",
+   "close": 5974.6
+  },
+  {
+   "t": "09:35",
+   "close": 5978.69
+  },
+  {
+   "t": "09:40",
+   "close": 5976.23
+  },
+  {
+   "t": "09:45",
+   "close": 5980.97
+  },
+  {
+   "t": "09:50",
+   "close": 5984.67
+  },
+  {
+   "t": "09:55",
+   "close": 5983.72
+  },
+  {
+   "t": "10:00",
+   "close": 5989.96
+  },
+  {
+   "t": "10:05",
+   "close": 5991.57
+  },
+  {
+   "t": "10:10",
+   "close": 5988.15
+  },
+  {
+   "t": "10:15",
+   "close": 5989.84
+  },
+  {
+   "t": "10:20",
+   "close": 5994.55
+  },
+  {
+   "t": "10:25",
+   "close": 5998.46
+  },
+  {
+   "t": "10:30",
+   "close": 5996.52
+  },
+  {
+   "t": "10:35",
+   "close": 5996.82
+  },
+  {
+   "t": "10:40",
+   "close": 5999.22
+  },
+  {
+   "t": "10:45",
+   "close": 5997.9
+  },
+  {
+   "t": "10:50",
+   "close": 5999.97
+  },
+  {
+   "t": "10:55",
+   "close": 6002.04
+  },
+  {
+   "t": "11:00",
+   "close": 6003.02
+  },
+  {
+   "t": "11:05",
+   "close": 6001.95
+  },
+  {
+   "t": "11:10",
+   "close": 6002.29
+  },
+  {
+   "t": "11:15",
+   "close": 6002.44
+  },
+  {
+   "t": "11:20",
+   "close": 6003.97
+  },
+  {
+   "t": "11:25",
+   "close": 6002.9
+  },
+  {
+   "t": "11:30",
+   "close": 6001.11
+  },
+  {
+   "t": "11:35",
+   "close": 6005.71
+  },
+  {
+   "t": "11:40",
+   "close": 6003.59
+  },
+  {
+   "t": "11:45",
+   "close": 6003.57
+  },
+  {
+   "t": "11:50",
+   "close": 6000.18
+  },
+  {
+   "t": "11:55",
+   "close": 6004.27
+  },
+  {
+   "t": "12:00",
+   "close": 6002.63
+  },
+  {
+   "t": "12:05",
+   "close": 5997.27
+  },
+  {
+   "t": "12:10",
+   "close": 5997.54
+  },
+  {
+   "t": "12:15",
+   "close": 5998.81
+  },
+  {
+   "t": "12:20",
+   "close": 5997.64
+  },
+  {
+   "t": "12:25",
+   "close": 5997.83
+  },
+  {
+   "t": "12:30",
+   "close": 5993.56
+  },
+  {
+   "t": "12:35",
+   "close": 5994.79
+  },
+  {
+   "t": "12:40",
+   "close": 5992.62
+  },
+  {
+   "t": "12:45",
+   "close": 5989.21
+  },
+  {
+   "t": "12:50",
+   "close": 5989.71
+  },
+  {
+   "t": "12:55",
+   "close": 5990.31
+  },
+  {
+   "t": "13:00",
+   "close": 5988.96
+  },
+  {
+   "t": "13:05",
+   "close": 5985.83
+  },
+  {
+   "t": "13:10",
+   "close": 5985.31
+  },
+  {
+   "t": "13:15",
+   "close": 5981.03
+  },
+  {
+   "t": "13:20",
+   "close": 5981.4
+  },
+  {
+   "t": "13:25",
+   "close": 5983.94
+  },
+  {
+   "t": "13:30",
+   "close": 5980.95
+  },
+  {
+   "t": "13:35",
+   "close": 5978.92
+  },
+  {
+   "t": "13:40",
+   "close": 5980.7
+  },
+  {
+   "t": "13:45",
+   "close": 5981.27
+  },
+  {
+   "t": "13:50",
+   "close": 5980.87
+  },
+  {
+   "t": "13:55",
+   "close": 5978.97
+  },
+  {
+   "t": "14:00",
+   "close": 5979.38
+  },
+  {
+   "t": "14:05",
+   "close": 5979.97
+  },
+  {
+   "t": "14:10",
+   "close": 5981.89
+  },
+  {
+   "t": "14:15",
+   "close": 5980.79
+  },
+  {
+   "t": "14:20",
+   "close": 5980.61
+  },
+  {
+   "t": "14:25",
+   "close": 5981.9
+  },
+  {
+   "t": "14:30",
+   "close": 5980.0
+  },
+  {
+   "t": "14:35",
+   "close": 5981.07
+  },
+  {
+   "t": "14:40",
+   "close": 5986.15
+  },
+  {
+   "t": "14:45",
+   "close": 5989.07
+  },
+  {
+   "t": "14:50",
+   "close": 5988.09
+  },
+  {
+   "t": "14:55",
+   "close": 5988.37
+  },
+  {
+   "t": "15:00",
+   "close": 5988.61
+  },
+  {
+   "t": "15:05",
+   "close": 5992.28
+  },
+  {
+   "t": "15:10",
+   "close": 5996.93
+  },
+  {
+   "t": "15:15",
+   "close": 5997.51
+  },
+  {
+   "t": "15:20",
+   "close": 5998.04
+  },
+  {
+   "t": "15:25",
+   "close": 6001.94
+  },
+  {
+   "t": "15:30",
+   "close": 6000.2
+  },
+  {
+   "t": "15:35",
+   "close": 6003.96
+  },
+  {
+   "t": "15:40",
+   "close": 6008.69
+  },
+  {
+   "t": "15:45",
+   "close": 6008.55
+  },
+  {
+   "t": "15:50",
+   "close": 6009.96
+  },
+  {
+   "t": "15:55",
+   "close": 6010.93
+  }
+ ],
+ "news": [
+  {
+   "title": "Chipmakers rally as AI spending outlook brightens",
+   "publisher": "Reuters"
+  },
+  {
+   "title": "Treasury yields slip after softer inflation data",
+   "publisher": "Bloomberg"
+  },
+  {
+   "title": "Oil falls on rising U.S. inventories",
+   "publisher": "CNBC"
+  }
+ ]
+}
