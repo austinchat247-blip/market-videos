@@ -1,13 +1,8 @@
 name: Market videos
 
-# GitHub cron runs in UTC and ignores daylight saving, so each video is
-# scheduled at both possible UTC times. The script only proceeds for the run
-# that lands just before the Eastern-time target (8:00 AM / 5:00 PM ET),
-# skips NYSE holidays/weekends, and skips if today's release already exists.
+# On-demand only: no schedule. Start it from the Actions tab (Run workflow)
+# or ask Claude to run it.
 on:
-  schedule:
-    - cron: "45 11,12 * * 1-5"   # pre-market briefing -> ~7:45 ET start, ready by 8:00
-    - cron: "45 20,21 * * 1-5"   # daily recap          -> ~4:45 ET start, ready by 5:00
   workflow_dispatch:
     inputs:
       kind:
@@ -69,6 +64,8 @@ jobs:
         if: steps.build.outputs.skipped == 'false'
         env:
           TITLE: ${{ steps.build.outputs.title }}
+          VIDEO_NAME: ${{ steps.build.outputs.video_name }}
+          VIDEO_LABEL: ${{ steps.build.outputs.video_label }}
         run: |
           TAG="$KIND-${{ steps.dedupe.outputs.date }}"
           DIR="${{ steps.build.outputs.dir }}"
@@ -76,7 +73,7 @@ jobs:
           gh release create "$TAG" \
             --title "$TITLE" \
             --notes-file "$DIR/$KIND-script.txt" \
-            "$DIR"/$KIND-*.mp4 "$DIR"/$KIND-thumbnail.png "$DIR"/$KIND-script.txt "$DIR"/$KIND-data.json
+            "$DIR/$VIDEO_NAME#$VIDEO_LABEL" "$DIR"/$KIND-thumbnail.png "$DIR"/$KIND-script.txt "$DIR"/$KIND-data.json
 
       - name: Upload as workflow artifact
         if: steps.build.outputs.skipped == 'false'

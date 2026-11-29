@@ -57,7 +57,7 @@ def _base(headline: str, kind: str, d: str) -> tuple[Image.Image, ImageDraw.Imag
     img = Image.new("RGB", (W, H), BG)
     dr = ImageDraw.Draw(img)
     dr.rectangle([0, 0, W, 8], fill=ACCENT)
-    label = "MARKET RECAP" if kind == "recap" else "PRE-MARKET BRIEFING"
+    label = "MARKET RECAP" if kind == "recap" else "MARKET PREVIEW"
     dr.text((80, 60), label, font=F(30, True), fill=ACCENT)
     dr.text((80, 105), headline, font=F(68, True), fill=FG)
     pretty = date.fromisoformat(d).strftime("%A, %B %-d, %Y")
@@ -165,7 +165,7 @@ def render(seg: dict, data: dict, out: Path):
         dr = ImageDraw.Draw(img)
         dr.rectangle([0, 0, 24, H], fill=ACCENT)
         dr.text((140, 330), config.BRAND.upper(), font=F(44, True), fill=ACCENT)
-        label = "Market Recap" if kind == "recap" else "Pre-Market Briefing"
+        label = "Market Recap" if kind == "recap" else "Market Preview"
         dr.text((140, 400), label, font=F(120, True), fill=FG)
         dr.text((140, 560), date.fromisoformat(d).strftime("%A, %B %-d, %Y"), font=F(52), fill=MUTED)
         lines = _wrap(dr, seg["headline"], F(44), W - 280)
@@ -175,7 +175,7 @@ def render(seg: dict, data: dict, out: Path):
         img = Image.new("RGB", (W, H), BG)
         dr = ImageDraw.Draw(img)
         dr.text((W / 2, 440), config.BRAND, font=F(110, True), fill=FG, anchor="mm")
-        nxt = "Pre-market briefing 8 AM ET  •  Recap 5 PM ET"
+        nxt = "Market Preview before the open  •  Market Recap after the close"
         dr.text((W / 2, 560), nxt, font=F(42), fill=ACCENT, anchor="mm")
         dr.text((W / 2, 680), "For information only. Not investment advice.", font=F(32), fill=MUTED, anchor="mm")
     elif slide in ("indices", "futures", "global", "macro"):

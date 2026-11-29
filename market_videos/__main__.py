@@ -27,6 +27,10 @@ def _gh_output(**kv):
                 f.write(f"{k}={v}\n")
 
 
+# File names for the finished videos
+VIDEO_FILE = {"recap": "market recap.mp4", "premarket": "Market preview.mp4"}
+
+
 def in_window(kind: str, now: datetime) -> bool:
     """GitHub cron is UTC-only, so the workflow fires at both possible UTC hours.
     Only the run near the ET target hour proceeds; the workflow also skips if
@@ -86,13 +90,15 @@ def main(argv=None):
             images.append(p)
         audios = tts.synthesize(sc["segments"], tmp, config.TARGET_SECONDS[args.kind],
                                 offline=args.offline_voice)
-        video = render.build(images, audios, out_dir / f"{args.kind}-{d.isoformat()}.mp4", tmp)
+        video = render.build(images, audios, out_dir / VIDEO_FILE[args.kind], tmp)
         # keep a thumbnail (title slide)
         images[0].replace(out_dir / f"{args.kind}-thumbnail.png")
 
     secs = tts.duration(video)
     print(f"DONE: {video} ({secs:.0f}s)")
-    _gh_output(skipped="false", video=str(video), dir=str(out_dir), title=sc["title"])
+    title = "market recap" if args.kind == "recap" else "Market preview"
+    _gh_output(skipped="false", video=str(video), dir=str(out_dir), title=title,
+               video_name=video.name, video_label=video.stem)
     return 0
 
 

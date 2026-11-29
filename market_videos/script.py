@@ -158,9 +158,9 @@ def template_script(data: dict) -> dict:
                 best = cand
     segs.append(("headlines", "Top headlines", "Now, the headlines making news. " + best))
     segs.append(("outro", config.BRAND,
-                 ("That's your recap. Join us tomorrow at eight A M Eastern for the pre-market briefing. "
+                 ("That's your market recap. "
                   if data["kind"] == "recap" else
-                  "That's your morning briefing. We'll be back at five P M Eastern with the full market recap. ")
+                  "That's your market preview. ")
                  + "Thanks for watching. This video is for information only and is not investment advice."))
     order = SLIDE_TYPES[data["kind"]]
     segs.sort(key=lambda s: order.index(s[0]))

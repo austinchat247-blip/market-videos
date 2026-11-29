@@ -1,13 +1,13 @@
 # Market Videos
 
-Automatically produces two narrated videos every NYSE trading day:
+Produces two narrated 3-minute videos **on demand** (there is no automatic schedule):
 
-| Video | Ready by (ET) | Length | Content |
+| Video | File name | Length | Content |
 |---|---|---|---|
-| Pre-market briefing | 8:00 AM | 3 min | Stock futures, overnight Asia/Europe, rates/dollar/oil/gold/bitcoin, pre-market movers, earnings today, headlines |
-| Market recap | 5:00 PM | 3 min | Index closes, S&P 500 intraday chart, sector scorecard, top gainers/losers, macro, headlines |
+| Market preview (before the open) | `Market preview.mp4` | 3 min | Stock futures, overnight Asia/Europe, rates/dollar/oil/gold/bitcoin, pre-market movers, earnings today, headlines |
+| Market recap (after the close) | `market recap.mp4` | 3 min | Index closes, S&P 500 intraday chart, sector scorecard, top gainers/losers, macro, headlines |
 
-Weekends and NYSE holidays are skipped automatically.
+To make one: Actions → *Market videos* → *Run workflow* → pick `premarket` (Market preview) or `recap` (market recap), optionally a date.
 
 ## How it works
 
@@ -31,7 +31,7 @@ Each run creates a **GitHub Release** in this repo named `premarket-YYYY-MM-DD` 
 
 1. Push this folder to a GitHub repo.
 2. (Optional, paid) add an `ANTHROPIC_API_KEY` secret to have Claude write the scripts. Without it everything runs free.
-3. Make sure Actions are enabled. That's it – the schedule starts on its own.
+3. Make sure Actions are enabled.
 
 To make a video on demand: Actions → *Market videos* → *Run workflow* → pick premarket/recap (and optionally a date).
 
@@ -51,6 +51,4 @@ python -m market_videos recap --force --sample-data tests/sample_recap.json --of
 
 ## Notes
 
-- GitHub's scheduler can run a few minutes late at busy times; jobs start ~15 min early to cover this, and a late duplicate is skipped.
 - yfinance is an unofficial Yahoo Finance wrapper. It is free but can break or get rate-limited. For production reliability, swap `data.py` to a paid feed (Polygon, Alpaca, FMP, etc.).
-- GitHub disables scheduled workflows in repos with no activity for 60 days. Each run creates a release, but a commit now and then keeps it safe.
