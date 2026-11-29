@@ -148,10 +148,30 @@ def _ticker_news(ticker: str, d: date, n=2) -> list[dict]:
         except Exception:
             pass
         fresh.append(x)
-    # Prefer headlines that actually name the company or ticker
-    nm = COMPANY.get(ticker, ticker).split()[0].lower()
-    fresh.sort(key=lambda x: (nm not in x["title"].lower() and ticker.lower() not in x["title"].lower()))
-    return fresh[:n]
+    return [x for x in fresh if _relevant(x["title"], ticker, COMPANY.get(ticker, ticker))][:n]
+
+
+_MOVE_WORDS = ("shares", "stock", "jump", "soar", "surge", "rall", "climb", "gain", "rise", "rose",
+               "fall", "fell", "drop", "slide", "slid", "sink", "sank", "tumble", "plunge", "slump",
+               "earnings", "results", "revenue", "profit", "guidance", "forecast", "outlook", "quarter",
+               "upgrade", "downgrade", "price target", "deal", "acquire", "acquisition", "merger",
+               "lawsuit", "probe", "fda", "approval", "contract", "partnership", "launch", "ceo",
+               "layoff", "beats", "misses", "record", "tariff", "ban", "chip", "ai ")
+_CLICKBAIT = ("how many", "should you", "is it time", "buy now", "buy before", "millionaire", "retire",
+              "dividend", "a month", "a year", "here's what", "here’s what", "jim cramer", "what's left",
+              "what’s left", "if you invested", "would have", "better buy", " vs. ", " or ", "top stocks",
+              "stocks to", "best stocks", "my favorite", "forever", "motley", "?")
+
+
+def _relevant(title: str, ticker: str, company: str) -> bool:
+    """Keep only headlines that name the company and describe news, not listicles."""
+    t = title.lower()
+    names = {ticker.lower(), company.split()[0].lower()}
+    if not any(n in t for n in names):
+        return False
+    if any(c in t for c in _CLICKBAIT):
+        return False
+    return any(w in t for w in _MOVE_WORDS)
 
 
 def _econ_calendar(d: date) -> list[dict]:
