@@ -59,7 +59,7 @@ def _base(headline: str, kind: str, d: str) -> tuple[Image.Image, ImageDraw.Imag
     dr.rectangle([0, 0, W, 8], fill=ACCENT)
     label = "MARKET RECAP" if kind == "recap" else "MARKET PREVIEW"
     dr.text((80, 60), label, font=F(30, True), fill=ACCENT)
-    dr.text((80, 105), headline, font=F(68, True), fill=FG)
+    dr.text((80, 105), headline, font=F(_fit(dr, headline, 68, W - 160, True), True), fill=FG)
     pretty = date.fromisoformat(d).strftime("%A, %B %-d, %Y")
     dr.text((80, H - 70), config.BRAND, font=F(28, True), fill=MUTED)
     tw = dr.textlength(pretty, font=F(28))
@@ -67,25 +67,45 @@ def _base(headline: str, kind: str, d: str) -> tuple[Image.Image, ImageDraw.Imag
     return img, dr
 
 
+def _fit(dr, text, size, max_w, bold=False, min_size=18):
+    """Largest font size <= size at which text fits max_w."""
+    while size > min_size and dr.textlength(text, font=F(size, bold)) > max_w:
+        size -= 2
+    return size
+
+
 def _table(dr: ImageDraw.ImageDraw, rows: list[dict], x0=80, y0=240, width=W - 160, row_h=None,
-           name_key="name"):
+           name_key="name", bottom=H - 120):
+    """Name | price | %change rows. Font shrinks until every column fits with clear gaps."""
     if not rows:
         dr.text((x0, y0), "Data unavailable", font=F(40), fill=MUTED)
         return
-    row_h = row_h or min(110, (H - y0 - 120) // len(rows))
+    row_h = row_h or min(110, (bottom - y0) // len(rows))
+    pad, gap = 28, 40
+    names = [str(r[name_key]) for r in rows]
+    prices = [_fmt_price(r["price"]) for r in rows]
+    pcts = [_fmt_pct(r["pct"]) for r in rows]
     fs = int(row_h * 0.42)
+    while fs > 16:
+        nw = max(dr.textlength(t, font=F(fs, True)) for t in names)
+        pw = max(dr.textlength(t, font=F(fs)) for t in prices)
+        cw = max(dr.textlength(t, font=F(fs, True)) for t in pcts) + fs * 1.2
+        if pad + nw + gap + pw + gap + cw + pad <= width:
+            break
+        fs -= 2
+    pill_w = max(dr.textlength(t, font=F(fs, True)) for t in pcts) + fs * 1.2
+    px1 = x0 + width - pad
+    price_r = px1 - pill_w - gap
     for i, r in enumerate(rows):
         y = y0 + i * row_h
         dr.rounded_rectangle([x0, y, x0 + width, y + row_h - 14], radius=14, fill=PANEL)
         cy = y + (row_h - 14) / 2
-        dr.text((x0 + 30, cy), r[name_key], font=F(fs, True), fill=FG, anchor="lm")
-        dr.text((x0 + width * 0.62, cy), _fmt_price(r["price"]), font=F(fs), fill=FG, anchor="rm")
+        dr.text((x0 + pad, cy), names[i], font=F(fs, True), fill=FG, anchor="lm")
+        dr.text((price_r, cy), prices[i], font=F(fs), fill=FG, anchor="rm")
         col = _color(r["pct"])
-        pill_w = fs * 5.2
-        px1 = x0 + width - 30
         dr.rounded_rectangle([px1 - pill_w, cy - fs * 0.75, px1, cy + fs * 0.75], radius=12,
                              fill=tuple(int(c * 0.25) for c in col))
-        dr.text((px1 - pill_w / 2, cy), _fmt_pct(r["pct"]), font=F(fs, True), fill=col, anchor="mm")
+        dr.text((px1 - pill_w / 2, cy), pcts[i], font=F(fs, True), fill=col, anchor="mm")
 
 
 def _mpl_to_img(fig) -> Image.Image:
@@ -98,47 +118,57 @@ def _mpl_to_img(fig) -> Image.Image:
 
 def _style(ax):
     ax.set_facecolor([c / 255 for c in BG])
-    for s in ax.spines.values():
-        s.set_visible(False)
-    ax.tick_params(colors=[c / 255 for c in MUTED], labelsize=16)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    ax.tick_params(colors=[c / 255 for c in MUTED], labelsize=20, length=0, pad=10)
     ax.grid(axis="y", color=[c / 255 for c in PANEL], linewidth=1.5)
+    ax.set_axisbelow(True)
 
 
 def _line_chart(points: list[dict], size=(1760, 760)) -> Image.Image | None:
     if len(points) < 3:
         return None
+    from matplotlib.ticker import FuncFormatter, MaxNLocator
     fig = plt.figure(figsize=(size[0] / 100, size[1] / 100), facecolor=[c / 255 for c in BG])
-    ax = fig.add_axes([0.06, 0.1, 0.92, 0.85])
+    ax = fig.add_axes([0.12 if size[0] < 1000 else 0.07, 0.12, 0.85 if size[0] < 1000 else 0.9, 0.82])
     _style(ax)
     ys = [p["close"] for p in points]
-    xs = range(len(ys))
+    xs = list(range(len(ys)))
     col = [c / 255 for c in _color(ys[-1] - ys[0])]
     ax.plot(xs, ys, color=col, linewidth=4)
-    ax.fill_between(xs, ys, min(ys), color=col, alpha=0.15)
-    step = max(1, len(points) // 7)
-    ax.set_xticks(list(xs)[::step])
+    lo, hi = min(ys), max(ys)
+    padv = (hi - lo) * 0.08 or 1
+    ax.set_ylim(lo - padv, hi + padv)
+    ax.fill_between(xs, ys, lo - padv, color=col, alpha=0.15)
+    ax.yaxis.set_major_locator(MaxNLocator(5))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    n_ticks = 4 if size[0] < 1000 else 7
+    step = max(1, len(points) // n_ticks)
+    ax.set_xticks(xs[::step])
     ax.set_xticklabels([p["t"] for p in points][::step])
+    ax.set_xlim(0, len(xs) - 1)
     return _mpl_to_img(fig)
 
 
 def _bar_chart(rows: list[dict], size=(1760, 760)) -> Image.Image:
     fig = plt.figure(figsize=(size[0] / 100, size[1] / 100), facecolor=[c / 255 for c in BG])
-    ax = fig.add_axes([0.2, 0.05, 0.75, 0.9])
+    ax = fig.add_axes([0.2, 0.03, 0.78, 0.94])
     _style(ax)
-    ax.grid(axis="x", color=[c / 255 for c in PANEL], linewidth=1.5)
-    ax.grid(axis="y", visible=False)
-    ax.set_axisbelow(True)
+    ax.grid(False)
     rows = rows[::-1]
     vals = [r["pct"] for r in rows]
     ax.barh([r["name"] for r in rows], vals,
-            color=[[c / 255 for c in _color(v)] for v in vals], height=0.65)
-    ax.tick_params(axis="y", labelsize=24, colors=[c / 255 for c in FG])
-    ax.axvline(0, color=[c / 255 for c in MUTED], linewidth=1)
+            color=[[c / 255 for c in _color(v)] for v in vals], height=0.68)
+    ax.tick_params(axis="y", labelsize=26, colors=[c / 255 for c in FG])
+    ax.set_xticks([])
+    ax.axvline(0, color=[c / 255 for c in MUTED], linewidth=1.5)
+    lo, hi = min(0, min(vals)), max(0, max(vals))
+    span = (hi - lo) or 1
+    ax.set_xlim(lo - span * (0.28 if lo < 0 else 0.02), hi + span * (0.28 if hi > 0 else 0.02))
     for i, v in enumerate(vals):
-        ax.text(v, i, f"  {_fmt_pct(v)}  ", va="center", ha="left" if v >= 0 else "right",
-                color=[c / 255 for c in FG], fontsize=16)
-    lim = max(0.5, max(abs(v) for v in vals) * 1.35)
-    ax.set_xlim(-lim, lim)
+        ax.text(v + (span * 0.015 if v >= 0 else -span * 0.015), i, _fmt_pct(v), va="center",
+                ha="left" if v >= 0 else "right", color=[c / 255 for c in FG], fontsize=22,
+                fontweight="bold")
     return _mpl_to_img(fig)
 
 
@@ -181,11 +211,11 @@ def render(seg: dict, data: dict, out: Path):
     elif slide in ("indices", "futures", "global", "macro"):
         rows = data.get(slide) or []
         if slide == "futures" and data.get("es_overnight"):
-            _table(dr, rows, width=860)
-            ch = _line_chart(data["es_overnight"], size=(860, 640))
+            _table(dr, rows, width=1000, row_h=120)
+            ch = _line_chart(data["es_overnight"], size=(700, 560))
             if ch:
-                img.paste(ch, (980, 240))
-                dr.text((1000, 220), "S&P futures overnight", font=F(26, True), fill=MUTED)
+                dr.text((1140, 240), "S&P 500 FUTURES, LATEST SESSION", font=F(24, True), fill=MUTED)
+                img.paste(ch, (1140, 290))
         else:
             _table(dr, rows)
     elif slide == "chart":
@@ -199,18 +229,28 @@ def render(seg: dict, data: dict, out: Path):
     elif slide == "movers":
         if kind == "recap":
             dr.text((80, 220), "TOP GAINERS", font=F(30, True), fill=UP)
-            dr.text((1000, 220), "TOP DECLINERS", font=F(30, True), fill=DOWN)
+            lag = any(x["pct"] >= 0 for x in data["losers"])
+            dr.text((1000, 220), "LAGGARDS" if lag else "TOP DECLINERS", font=F(30, True),
+                    fill=MUTED if lag else DOWN)
             _table(dr, data["gainers"], x0=80, y0=270, width=840, name_key="ticker")
             _table(dr, data["losers"], x0=1000, y0=270, width=840, name_key="ticker")
         else:
-            _table(dr, data.get("movers") or [], name_key="ticker")
-            if data.get("earnings_today"):
-                dr.text((80, H - 130), "Earnings today: " + ", ".join(data["earnings_today"]),
-                        font=F(30, True), fill=ACCENT)
+            earn = data.get("earnings_today") or []
+            _table(dr, data.get("movers") or [], name_key="ticker", bottom=H - (230 if earn else 120))
+            if earn:
+                txt = "EARNINGS TODAY:  " + ", ".join(earn)
+                dr.text((80, H - 175), txt, font=F(_fit(dr, txt, 34, W - 160, True), True), fill=ACCENT)
     elif slide == "headlines":
         y = 250
         for n in (data.get("news") or [])[:5]:
-            lines = _wrap(dr, n["title"], F(40, True), W - 220)[:2]
+            lines = _wrap(dr, n["title"], F(40, True), W - 220)
+            if len(lines) > 2:
+                lines = lines[:2]
+                while dr.textlength(lines[1] + "…", font=F(40, True)) > W - 220:
+                    lines[1] = lines[1].rsplit(" ", 1)[0]
+                lines[1] = lines[1].rstrip(",.:;—-") + "…"
+            if y + 54 * len(lines) + 40 > H - 120:
+                break
             dr.ellipse([84, y + 14, 100, y + 30], fill=ACCENT)
             for ln in lines:
                 dr.text((130, y), ln, font=F(40, True), fill=FG)
@@ -218,7 +258,5 @@ def render(seg: dict, data: dict, out: Path):
             if n.get("publisher"):
                 dr.text((130, y), n["publisher"], font=F(26), fill=MUTED)
                 y += 40
-            y += 30
-            if y > H - 180:
-                break
+            y += 34
     img.save(out)
