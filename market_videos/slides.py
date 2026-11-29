@@ -186,6 +186,37 @@ def _wrap(dr, text, font, width) -> list[str]:
     return lines
 
 
+def _ellipsize(dr, text, font, max_w) -> str:
+    if dr.textlength(text, font=font) <= max_w:
+        return text
+    while text and dr.textlength(text + "…", font=font) > max_w:
+        text = text[:-1]
+    return text.rstrip(" ,.:;—-") + "…"
+
+
+def _driver_cards(dr, cards: list[dict], y0=240, bottom=H - 120):
+    n = max(1, len(cards))
+    gap = 18
+    ch = min(200, (bottom - y0 - gap * (n - 1)) // n)
+    x0, x1 = 80, W - 80
+    for i, c in enumerate(cards):
+        y = y0 + i * (ch + gap)
+        dr.rounded_rectangle([x0, y, x1, y + ch], radius=16, fill=PANEL)
+        tone = c.get("tone", 0)
+        stripe = UP if tone > 0 else DOWN if tone < 0 else ACCENT
+        dr.rounded_rectangle([x0, y, x0 + 12, y + ch], radius=6, fill=stripe)
+        tx, tw = x0 + 44, x1 - x0 - 88
+        has_sub = bool(c.get("sub"))
+        label_y = y + (ch * (0.22 if has_sub else 0.3))
+        dr.text((tx, label_y), c["label"], font=F(26, True), fill=stripe, anchor="lm")
+        fs = _fit(dr, c["line"], 44, tw, True, min_size=32)
+        line = _ellipsize(dr, c["line"], F(fs, True), tw)
+        dr.text((tx, y + ch * (0.52 if has_sub else 0.64)), line, font=F(fs, True), fill=FG, anchor="lm")
+        if has_sub:
+            sub = _ellipsize(dr, c["sub"], F(26), tw)
+            dr.text((tx, y + ch * 0.8), sub, font=F(26), fill=MUTED, anchor="lm")
+
+
 def render(seg: dict, data: dict, out: Path):
     kind, d, slide = data["kind"], data["date"], seg["slide"]
     img, dr = _base(seg["headline"], kind, d)
@@ -218,6 +249,9 @@ def render(seg: dict, data: dict, out: Path):
                 img.paste(ch, (1140, 290))
         else:
             _table(dr, rows)
+    elif slide == "drivers":
+        from .narrator import Narrator
+        _driver_cards(dr, Narrator(data).driver_cards())
     elif slide == "chart":
         ch = _line_chart(data.get("spx_intraday") or [])
         if ch:

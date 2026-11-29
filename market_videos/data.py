@@ -109,18 +109,82 @@ def _news(limit=8) -> list[dict]:
         except Exception:
             continue
         for it in items:
-            c = it.get("content", it)
-            title = c.get("title")
-            if not title or title in seen:
+            x = _item(it)
+            if not x or x["title"] in seen:
                 continue
-            seen.add(title)
-            prov = c.get("provider", {})
-            out.append({"title": title,
-                        "summary": (c.get("summary") or "")[:400],
-                        "publisher": prov.get("displayName") if isinstance(prov, dict) else c.get("publisher")})
+            seen.add(x["title"])
+            out.append(x)
             if len(out) >= limit:
                 return out
     return out
+
+
+def _item(it) -> dict | None:
+    c = it.get("content", it)
+    title = c.get("title")
+    if not title:
+        return None
+    prov = c.get("provider", {})
+    return {"title": title.strip(),
+            "summary": (c.get("summary") or "")[:400],
+            "publisher": prov.get("displayName") if isinstance(prov, dict) else c.get("publisher"),
+            "published": c.get("pubDate") or c.get("displayTime") or ""}
+
+
+def _ticker_news(ticker: str, d: date, n=2) -> list[dict]:
+    """Recent headlines about one stock (published within ~36h of the session)."""
+    from .narrator import COMPANY
+    try:
+        items = [x for x in map(_item, yf.Ticker(ticker).news or []) if x]
+    except Exception:
+        return []
+    end = pd.Timestamp(d, tz=config.ET) + pd.Timedelta(hours=24)
+    fresh = []
+    for x in items:
+        try:
+            ts = pd.Timestamp(x["published"]).tz_convert(config.ET)
+            if not (end - pd.Timedelta(hours=60) <= ts <= end):
+                continue
+        except Exception:
+            pass
+        fresh.append(x)
+    # Prefer headlines that actually name the company or ticker
+    nm = COMPANY.get(ticker, ticker).split()[0].lower()
+    fresh.sort(key=lambda x: (nm not in x["title"].lower() and ticker.lower() not in x["title"].lower()))
+    return fresh[:n]
+
+
+def _econ_calendar(d: date) -> list[dict]:
+    """High/medium-impact U.S. economic releases for the day (free weekly feed)."""
+    import requests
+    try:
+        r = requests.get("https://nfs.faireconomy.media/ff_calendar_thisweek.json", timeout=20,
+                         headers={"User-Agent": "Mozilla/5.0"})
+        r.raise_for_status()
+        rows = r.json()
+    except Exception as e:
+        log.warning("economic calendar unavailable: %s", e)
+        return []
+    out = []
+    for e in rows:
+        if e.get("country") != "USD" or e.get("impact") not in ("High", "Medium"):
+            continue
+        try:
+            ts = pd.Timestamp(e["date"]).tz_convert(config.ET)
+        except Exception:
+            continue
+        if ts.date() != d:
+            continue
+        out.append({"title": e.get("title", ""), "time": ts.strftime("%H:%M"),
+                    "impact": e["impact"], "forecast": e.get("forecast") or "",
+                    "previous": e.get("previous") or ""})
+    out.sort(key=lambda x: (x["impact"] != "High", x["time"]))
+    return out[:5]
+
+
+def _attach_news(rows: list[dict], d: date, k: int):
+    for r in sorted(rows, key=lambda r: abs(r["pct"]), reverse=True)[:k]:
+        r["news"] = _ticker_news(r["ticker"], d)
 
 
 def _earnings_today(d: date) -> list[str]:
@@ -139,20 +203,25 @@ def _earnings_today(d: date) -> list[str]:
 def collect_recap(d: date) -> dict:
     stocks = _quotes(config.WATCHLIST, as_of=d)
     stocks.sort(key=lambda r: r["pct"], reverse=True)
+    gainers, losers = stocks[:5], stocks[-5:][::-1]
+    _attach_news(gainers + losers, d, 4)
     return {
         "kind": "recap",
         "date": d.isoformat(),
         "indices": _quotes(config.INDICES, as_of=d),
         "sectors": sorted(_quotes(config.SECTORS, as_of=d), key=lambda r: r["pct"], reverse=True),
         "macro": _quotes(config.MACRO, as_of=d),
-        "gainers": stocks[:5],
-        "losers": stocks[-5:][::-1],
+        "gainers": gainers,
+        "losers": losers,
+        "calendar": _econ_calendar(d),
         "spx_intraday": _intraday("^GSPC"),
         "news": _news(),
     }
 
 
 def collect_premarket(d: date) -> dict:
+    movers = _premarket_movers()
+    _attach_news(movers, d, 4)
     return {
         "kind": "premarket",
         "date": d.isoformat(),
@@ -160,7 +229,8 @@ def collect_premarket(d: date) -> dict:
         "global": _quotes(config.GLOBAL),
         "macro": _quotes(config.MACRO),
         "prior_close": _quotes(config.INDICES),
-        "movers": _premarket_movers(),
+        "movers": movers,
+        "calendar": _econ_calendar(d),
         "es_overnight": _intraday("ES=F", prepost=True),
         "earnings_today": _earnings_today(d),
         "news": _news(),

@@ -14,8 +14,8 @@ from . import config
 log = logging.getLogger(__name__)
 
 SLIDE_TYPES = {
-    "recap": ["title", "indices", "chart", "sectors", "movers", "macro", "headlines", "outro"],
-    "premarket": ["title", "futures", "global", "macro", "movers", "headlines", "outro"],
+    "recap": ["title", "drivers", "indices", "chart", "sectors", "movers", "macro", "headlines", "outro"],
+    "premarket": ["title", "drivers", "futures", "global", "macro", "movers", "headlines", "outro"],
 }
 
 SCHEMA = {
@@ -133,7 +133,9 @@ def _list(items: list[str]) -> str:
 
 def _news_lines(data, n=4, with_summary=True) -> str:
     out = []
-    for item in data.get("news", [])[:n]:
+    used = {x["title"].strip() for r in data.get("gainers", []) + data.get("losers", []) + data.get("movers", [])
+            for x in (r.get("news") or [])[:1]}
+    for item in [x for x in data.get("news", []) if x["title"].strip() not in used][:n]:
         src = f"From {item['publisher']}: " if item.get("publisher") else ""
         summ = f" {item['summary']}" if with_summary and item.get("summary") else ""
         out.append(f"{src}{item['title'].rstrip('.')}.{summ}")
@@ -147,6 +149,7 @@ def template_script(data: dict) -> dict:
     d = _d.fromisoformat(data["date"]).strftime("%A, %B %-d")
     nar = Narrator(data)
     segs = nar.recap() if data["kind"] == "recap" else nar.premarket()
+    segs.append(nar.drivers_segment())
     # Fill the headlines segment with as much news as fits the time budget.
     used = sum(len(c.split()) for _, _, c in segs) + 40  # + outro
     budget = _word_target(data["kind"]) - used
