@@ -71,15 +71,3 @@ WATCHLIST = [
 
 NEWS_TICKERS = ["SPY", "QQQ", "^GSPC"]
 
-# Sector of each watchlist stock (names match SECTORS values)
-STOCK_SECTOR = {
-    **dict.fromkeys(["AAPL", "MSFT", "NVDA", "AVGO", "AMD", "CRM", "ORCL", "ADBE", "INTC", "QCOM",
-                     "TXN", "CSCO", "PLTR", "MU", "SHOP"], "Technology"),
-    **dict.fromkeys(["AMZN", "TSLA", "HD", "NKE", "SBUX", "UBER"], "Cons. Discretionary"),
-    **dict.fromkeys(["GOOGL", "META", "NFLX", "DIS", "T", "VZ"], "Communication"),
-    **dict.fromkeys(["BRK-B", "JPM", "V", "MA", "BAC", "GS", "MS", "PYPL", "COIN"], "Financials"),
-    **dict.fromkeys(["LLY", "UNH", "JNJ", "MRK", "ABBV"], "Health Care"),
-    **dict.fromkeys(["XOM", "CVX"], "Energy"),
-    **dict.fromkeys(["COST", "PG", "WMT", "KO", "PEP"], "Cons. Staples"),
-    **dict.fromkeys(["BA", "CAT"], "Industrials"),
-}

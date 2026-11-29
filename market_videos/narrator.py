@@ -46,10 +46,6 @@ def updown(p: float) -> str:
     return "flat" if abs(p) < 0.05 else f"{'up' if p > 0 else 'down'} {pct(p)}"
 
 
-def _sp(p: float) -> str:
-    return f"{'+' if p >= 0 else ''}{p:.1f}%"
-
-
 def name(x: dict) -> str:
     return COMPANY.get(x.get("ticker", ""), SPOKEN.get(x["name"], x["name"]))
 
@@ -91,33 +87,6 @@ EVENT_SPOKEN = {
     "JOLTS Job Openings": "job openings data", "Unemployment Claims": "weekly jobless claims",
     "CB Consumer Confidence": "consumer confidence", "Prelim UoM Consumer Sentiment": "consumer sentiment",
 }
-
-
-EVENT_DISPLAY = {
-    "Non-Farm Employment Change": "Jobs report", "Unemployment Rate": "Unemployment rate",
-    "Core PCE Price Index m/m": "Core PCE inflation", "CPI m/m": "CPI inflation", "Core CPI m/m": "Core CPI",
-    "Federal Funds Rate": "Fed rate decision", "FOMC Statement": "Fed statement",
-    "FOMC Press Conference": "Fed press conference", "FOMC Meeting Minutes": "Fed minutes",
-    "Unemployment Claims": "Jobless claims", "Advance GDP q/q": "GDP (first read)",
-}
-
-
-def show_event(title: str) -> str:
-    return EVENT_DISPLAY.get(title, title.replace(" m/m", "").replace(" q/q", "").replace(" y/y", " (y/y)"))
-
-
-def speak_event(title: str) -> str:
-    if title in EVENT_SPOKEN:
-        return EVENT_SPOKEN[title]
-    t = (title.replace(" m/m", "").replace(" y/y", " year over year").replace(" q/q", "")
-         .replace("Prelim ", "preliminary ").replace("Flash ", "early ").replace("PMI", "P M I")
-         .replace("GDP", "G D P").replace("CPI", "C P I").replace("PPI", "P P I").replace("PCE", "P C E"))
-    return t
-
-
-def speak_value(v: str) -> str:
-    return (v.replace("K", " thousand").replace("M", " million").replace("B", " billion")
-            .replace("%", " percent").replace("-", "minus "))
 
 
 class Narrator:
@@ -347,145 +316,6 @@ class Narrator:
             txt += f" On the earnings calendar today, keep an eye on {lst([COMPANY.get(t, t) for t in D['earnings_today']])}."
         segs.append(("movers", "Pre-market movers", txt))
         return segs
-
-    # ------------------------------------------------------------- drivers
-
-    def _ev(self, e: dict, live: bool) -> str:
-        t = speak_event(e["title"])
-        if live and e.get("forecast"):
-            return f"{t} at {self._clock(e['time'])}, where economists expect {speak_value(e['forecast'])}"
-        if live:
-            return f"{t} at {self._clock(e['time'])}"
-        return t
-
-    def _stock_news_cards(self, rows: list[dict], live: bool, k=2) -> list[dict]:
-        cards = []
-        for r in sorted(rows, key=lambda r: abs(r["pct"]), reverse=True):
-            news = r.get("news") or []
-            if abs(r["pct"]) < 2 or not news:
-                continue
-            nm = COMPANY.get(r["ticker"], r["ticker"])
-            title = news[0]["title"].rstrip(".")
-            move = self._live(r["pct"]) if live else self.verb(r["pct"])
-            cards.append({
-                "label": f"{r['ticker']}  {'+' if r['pct'] >= 0 else ''}{r['pct']:.1f}%",
-                "line": title,
-                "sub": news[0].get("publisher") or "",
-                "say": (f"{nm} is {move} before the bell. The top headline on the stock: {title}."
-                        if live else f"{nm} {move}. The top headline on the stock: {title}."),
-                "tone": r["pct"]})
-            if len(cards) >= k:
-                break
-        return cards
-
-    def _macro_cards(self, live: bool) -> list[dict]:
-        D = self.data
-        m = {q["name"]: q for q in D.get("macro", [])}
-        sec = {q["name"]: q["pct"] for q in D.get("sectors", [])}
-        med = sorted(sec.values())[len(sec) // 2] if sec else 0
-        cards = []
-        y = m.get("10-Yr Yield")
-        if y:
-            bp = round(y["change"] * 100) if abs(y["change"]) < 1 else round(y["change"] * 10)
-            if abs(bp) >= 5:
-                rs = [sec[n] for n in ("Real Estate", "Utilities") if n in sec]
-                avg = sum(rs) / len(rs) if rs else None
-                word = "jumped" if bp >= 10 else "rose" if bp > 0 else "dropped" if bp <= -10 else "fell"
-                if live:
-                    word = {"jumped": "are up sharply", "rose": "are higher", "dropped": "are down sharply",
-                            "fell": "are lower"}[word]
-                    say = f"Treasury yields {word} this morning, with the ten-year at {y['price']:.2f} percent, {abs(bp)} basis points {'higher' if bp > 0 else 'lower'}."
-                elif avg is not None and bp > 0 and avg < med:
-                    say = f"Treasury yields {word} {abs(bp)} basis points, to {y['price']:.2f} percent, and rate-sensitive real estate and utilities lagged."
-                elif avg is not None and bp < 0 and avg > med:
-                    say = f"Treasury yields {word} {abs(bp)} basis points, to {y['price']:.2f} percent, giving a lift to rate-sensitive real estate and utilities."
-                else:
-                    say = f"Treasury yields {word} {abs(bp)} basis points, with the ten-year ending at {y['price']:.2f} percent."
-                cards.append({"label": "BOND YIELDS",
-                              "line": f"10-yr yield {'+' if bp > 0 else '-'}{abs(bp)} bp to {y['price']:.2f}%",
-                              "sub": "", "say": say, "tone": -bp, "w": abs(bp) / 5})
-        o = m.get("Crude Oil")
-        if o and abs(o["pct"]) >= 2:
-            e = sec.get("Energy")
-            follow = ""
-            if e is not None and not live:
-                follow = (" Energy stocks followed." if (e > 0) == (o["pct"] > 0) else
-                          " Energy stocks moved the other way.")
-            cards.append({"label": "OIL", "line": f"Crude {'+' if o['pct'] > 0 else ''}{o['pct']:.1f}% to ${o['price']:.2f}",
-                          "sub": "", "say": f"Oil {self.verb(o['pct'], not live, singular=True)}, to {num(o['price'])} dollars a barrel.{follow}",
-                          "tone": o["pct"], "w": abs(o["pct"]) / 2})
-        return cards
-
-    def driver_cards(self) -> list[dict]:
-        """Up to four concrete, data-backed drivers for the day."""
-        D, live = self.data, self.data["kind"] == "premarket"
-        cards = []
-        cal = D.get("calendar") or []
-        high = [e for e in cal if e["impact"] == "High"] or cal[:2]
-        if high:
-            evs = [self._ev(e, live) for e in high[:3]]
-            cards.append({"label": "ECONOMIC DATA" + (" TODAY" if live else ""),
-                          "line": ",  ".join(show_event(e["title"]) for e in high[:3]),
-                          "sub": ("   |   ".join(f"{show_event(e['title'])} at {self._clock(e['time']).replace(' M', 'M').replace('A M','AM')}"
-                                                 + (f", forecast {e['forecast']}" if e.get('forecast') else "")
-                                                 for e in high[:2]) if live else ""),
-                          "say": (f"On the economic calendar today: " + ". Also, ".join(evs) + ". That could set the tone for trading."
-                                  if live else f"Investors were digesting fresh economic data today, including {lst(evs)}."),
-                          "tone": 0, "w": 9})
-        if live:
-            glob = D.get("global") or []
-            if glob:
-                avg = sum(q["pct"] for q in glob) / len(glob)
-                if abs(avg) >= 0.75:
-                    best = max(glob, key=lambda q: abs(q["pct"]))
-                    cards.append({"label": "GLOBAL MARKETS",
-                                  "line": f"Overseas markets {'higher' if avg > 0 else 'lower'}; {best['name']} {'+' if best['pct'] > 0 else ''}{best['pct']:.1f}%",
-                                  "sub": "", "tone": avg, "w": abs(avg) * 2,
-                                  "say": f"Global markets are setting a {'positive' if avg > 0 else 'negative'} tone, led by {name(best)}, which {self.verb(best['pct'])}."})
-        else:
-            sec = D.get("sectors") or []
-            idx = {q["name"]: q for q in D.get("indices", [])}
-            sp = idx.get("S&P 500", {"pct": 0})["pct"]
-            if sec:
-                top, bot = sec[0], sec[-1]
-                lead_stocks = [g for g in D.get("gainers", []) if config.STOCK_SECTOR.get(g["ticker"]) == top["name"]][:2]
-                lag_stocks = [g for g in D.get("losers", []) if config.STOCK_SECTOR.get(g["ticker"]) == bot["name"]][:2]
-                if top["pct"] - sp >= 0.4 or sp >= 0:
-                    extra = f", powered by {lst([COMPANY.get(g['ticker'], g['ticker']) for g in lead_stocks])}" if lead_stocks else ""
-                    cards.append({"label": "SECTOR LEADERSHIP",
-                                  "line": f"{top['name']} led ({_sp(top['pct'])}); {bot['name']} lagged ({_sp(bot['pct'])})",
-                                  "sub": "", "tone": top["pct"], "w": abs(top["pct"] - bot["pct"]),
-                                  "say": f"{cap(name(top))} stocks led the market{extra}, while {name(bot)} lagged"
-                                         + (f", dragged by {lst([COMPANY.get(g['ticker'], g['ticker']) for g in lag_stocks])}." if lag_stocks else ".")})
-            vix = idx.get("VIX")
-            if vix and abs(vix["pct"]) >= 8:
-                cards.append({"label": "VOLATILITY", "line": f"VIX {_sp(vix['pct'])} to {vix['price']:.1f}",
-                              "sub": "", "tone": -vix["pct"], "w": abs(vix["pct"]) / 8,
-                              "say": f"Volatility {'eased' if vix['pct'] < 0 else 'spiked'}, with the VIX {self.verb(vix['pct'])}, "
-                                     f"a sign investors were {'more comfortable taking risk' if vix['pct'] < 0 else 'reaching for protection'}."})
-        cards += self._macro_cards(live)
-        movers = D.get("movers") if live else (D.get("gainers", []) + D.get("losers", []))
-        stock_cards = self._stock_news_cards(movers or [], live)
-        # rank: economic data first, then strongest signals, keep room for stock stories
-        fixed = [c for c in cards if c["label"].startswith("ECONOMIC")]
-        rest = sorted([c for c in cards if not c["label"].startswith("ECONOMIC")], key=lambda c: -c.get("w", 1))
-        out = fixed + rest[: max(1, 4 - len(fixed) - min(2, len(stock_cards)))]
-        out += stock_cards[: 4 - len(out)]
-        if live and D.get("earnings_today") and len(out) < 4:
-            e = D["earnings_today"]
-            out.append({"label": "EARNINGS", "line": "Reporting today: " + ", ".join(e[:6]), "sub": "", "tone": 0,
-                        "say": f"Earnings are also in focus, with {lst([COMPANY.get(t, t) for t in e[:4]])} reporting."})
-        if not out:
-            out.append({"label": "QUIET TAPE", "line": "No single dominant driver", "sub": "", "tone": 0,
-                        "say": "There was no single dominant driver today; moves were spread across stocks and sectors."})
-        return out[:4]
-
-    def drivers_segment(self) -> tuple[str, str, str]:
-        cards = self.driver_cards()
-        intro = self.pick("So what's moving markets? ", "Here's what's driving the action. ", "What's behind the moves? ") \
-            if self.data["kind"] == "premarket" else \
-            self.pick("So what drove the market today? ", "Here's what moved stocks today. ", "What was behind today's moves? ")
-        return ("drivers", "What's driving the market", intro + " ".join(c["say"] for c in cards))
 
     def _live(self, p: float) -> str:
         v = self.verb(p, past=False)
