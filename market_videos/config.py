@@ -60,7 +60,11 @@ SECTORS = {
     "XLC": "Communication",
 }
 
-# Universe scanned for top movers / premarket movers / earnings
+# Top movers are picked from the world's N largest companies (see universe.py);
+# WATCHLIST is the fallback and is still used for the earnings calendar.
+UNIVERSE_SIZE = 500
+
+# Fallback universe for top movers / premarket movers; earnings calendar
 WATCHLIST = [
     "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "AVGO", "BRK-B",
     "JPM", "V", "LLY", "UNH", "XOM", "MA", "COST", "HD", "PG", "JNJ", "NFLX",

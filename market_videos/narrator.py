@@ -46,6 +46,13 @@ def updown(p: float) -> str:
     return "flat" if abs(p) < 0.05 else f"{'up' if p > 0 else 'down'} {pct(p)}"
 
 
+def money(x: dict, lead: str = " at", tail: str = "") -> str:
+    """Spoken price for U.S.-dollar quotes; omitted for other currencies."""
+    if x.get("currency", "USD") != "USD":
+        return ""
+    return f"{lead} {num(x['price'])} dollars{tail}"
+
+
 def name(x: dict) -> str:
     return COMPANY.get(x.get("ticker", ""), SPOKEN.get(x["name"], x["name"]))
 
@@ -248,10 +255,10 @@ class Narrator:
         g, l = D.get("gainers") or [], D.get("losers") or []
         txt = ""
         if g:
-            txt += (f"Among the biggest stocks, {name(g[0])} led the pack, {updown(g[0]['pct'])} at {num(g[0]['price'])} dollars a share. "
+            txt += (f"Among the {self.data.get('universe', 'biggest stocks')}, {name(g[0])} led the pack, {updown(g[0]['pct'])}{money(g[0], ' at', ' a share')}. "
                     f"{cap(lst([f'{name(x)} {self.verb(x['pct'])}' for x in g[1:4]]))}. ")
         if l:
-            txt += (f"On the losing side, {name(l[0])} {self.verb(l[0]['pct'])}, to {num(l[0]['price'])} dollars, "
+            txt += (f"On the losing side, {name(l[0])} {self.verb(l[0]['pct'])}{money(l[0], ', to')}, "
                     f"while {lst([f'{name(x)} {self.verb(x['pct'])}' for x in l[1:4]])}.")
         segs.append(("movers", "Biggest movers", txt or "Large-cap movers were quiet today."))
 
@@ -323,7 +330,7 @@ class Narrator:
         txt = ""
         if mv:
             txt = ("Now the stocks on the move before the bell. " +
-                   " ".join(f"{name(x)} is {self._live(x['pct'])} in pre-market trading, at {num(x['price'])} dollars."
+                   " ".join(f"{name(x)} is {self._live(x['pct'])} in pre-market trading{money(x, ', at')}."
                             for x in mv[:5]))
         else:
             txt = "Pre-market trading among the biggest names is fairly quiet so far this morning."

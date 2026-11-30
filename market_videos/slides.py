@@ -91,8 +91,9 @@ def _table(dr: ImageDraw.ImageDraw, rows: list[dict], x0=80, y0=240, width=W - 1
         return
     row_h = row_h or min(110, (bottom - y0) // len(rows))
     pad, gap = 28, 40
-    names = [str(r[name_key]) for r in rows]
-    prices = [_fmt_price(r["price"]) for r in rows]
+    names = [str(r.get(name_key) or r.get("ticker", "")) for r in rows]
+    names = [n if len(n) <= 22 else n[:21].rstrip() + "…" for n in names]
+    prices = [r.get("price_str") or _fmt_price(r["price"]) for r in rows]
     pcts = [_fmt_pct(r["pct"]) for r in rows]
     fs = int(row_h * 0.42)
     while fs > 16:
@@ -305,11 +306,11 @@ def render(seg: dict, data: dict, out: Path):
             lag = any(x["pct"] >= 0 for x in data["losers"])
             dr.text((1000, 220), "LAGGARDS" if lag else "TOP DECLINERS", font=F(30, True),
                     fill=MUTED if lag else DOWN)
-            _table(dr, data["gainers"], x0=80, y0=270, width=840, name_key="ticker")
-            _table(dr, data["losers"], x0=1000, y0=270, width=840, name_key="ticker")
+            _table(dr, data["gainers"], x0=80, y0=270, width=840, name_key="name")
+            _table(dr, data["losers"], x0=1000, y0=270, width=840, name_key="name")
         else:
             earn = data.get("earnings_today") or []
-            _table(dr, data.get("movers") or [], name_key="ticker", bottom=H - (230 if earn else 120))
+            _table(dr, data.get("movers") or [], name_key="name", bottom=H - (230 if earn else 120))
             if earn:
                 txt = "EARNINGS TODAY:  " + ", ".join(earn)
                 dr.text((80, H - 175), txt, font=F(_fit(dr, txt, 34, W - 160, True), True), fill=ACCENT)

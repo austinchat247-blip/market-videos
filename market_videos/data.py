@@ -76,15 +76,17 @@ def _intraday(ticker: str, prepost=False) -> list[dict]:
             for ts, c in df["Close"].items()]
 
 
-def _premarket_movers(n=6) -> list[dict]:
+def _premarket_movers(n=6, tickers=None, names=None) -> list[dict]:
     """Compare latest pre-market print to prior regular close."""
-    df = _retry(lambda: yf.download(config.WATCHLIST, period="2d", interval="5m",
+    tickers = tickers or config.WATCHLIST
+    names = names or {}
+    df = _retry(lambda: yf.download(tickers, period="2d", interval="5m",
                                     prepost=True, progress=False, group_by="ticker",
                                     auto_adjust=False))
-    daily = _download(config.WATCHLIST, period="5d", interval="1d")
+    daily = _download(tickers, period="5d", interval="1d")
     rows = []
     today = pd.Timestamp.now(tz=config.ET).date()
-    for t in config.WATCHLIST:
+    for t in tickers:
         try:
             intr = df[t]["Close"].dropna()
             intr = intr[intr.index.tz_convert(config.ET).date == today]
@@ -93,8 +95,8 @@ def _premarket_movers(n=6) -> list[dict]:
             if intr.empty or prev.empty:
                 continue
             last, pc = float(intr.iloc[-1]), float(prev.iloc[-1])
-            rows.append({"ticker": t, "name": t, "price": round(last, 2),
-                         "pct": round((last / pc - 1) * 100, 2)})
+            rows.append({"ticker": t, "name": names.get(t, t), "price": round(last, 2),
+                         "pct": round((last / pc - 1) * 100, 2), "currency": "USD"})
         except Exception:
             continue
     rows.sort(key=lambda r: abs(r["pct"]), reverse=True)
@@ -123,11 +125,39 @@ def _earnings_today(d: date) -> list[str]:
     return out
 
 
+def _world(n=config.UNIVERSE_SIZE) -> list[dict]:
+    from .universe import world_top
+    try:
+        rows = world_top(n)
+        if len(rows) >= n * 0.6:
+            return rows
+        log.warning("universe returned only %d companies", len(rows))
+    except Exception as e:
+        log.warning("world universe unavailable: %s", e)
+    return []
+
+
+def _label(rows: list[dict]) -> list[dict]:
+    from .universe import price_text
+    for r in rows:
+        r["price_str"] = price_text(r)
+    return rows
+
+
 def collect_recap(d: date) -> dict:
-    stocks = _quotes(config.WATCHLIST, as_of=d)
-    stocks.sort(key=lambda r: r["pct"], reverse=True)
-    gainers, losers = stocks[:5], stocks[-5:][::-1]
+    world = []
+    if d == pd.Timestamp.now(tz=config.ET).date():   # live screener data is "today" only
+        from .universe import fresh
+        world = fresh(_world())
+    if world:
+        stocks = sorted(world, key=lambda r: r["pct"], reverse=True)
+        universe = f"world's {len(world)} largest companies"
+    else:  # fallback: fixed watchlist (also used for past dates)
+        stocks = sorted(_quotes(config.WATCHLIST, as_of=d), key=lambda r: r["pct"], reverse=True)
+        universe = f"{len(stocks)} large U.S. stocks"
+    gainers, losers = _label(stocks[:5]), _label(stocks[-5:][::-1])
     return {
+        "universe": universe,
         "kind": "recap",
         "date": d.isoformat(),
         "indices": _quotes(config.INDICES, as_of=d),
@@ -141,8 +171,17 @@ def collect_recap(d: date) -> dict:
 
 
 def collect_premarket(d: date) -> dict:
-    movers = _premarket_movers()
+    world = _world()
+    us = [r for r in world if r.get("us_listed")]
+    if us:  # only U.S.-listed shares trade before the U.S. open
+        movers = _premarket_movers(tickers=[r["ticker"] for r in us], names={r["ticker"]: r["name"] for r in us})
+        universe = f"{len(us)} U.S.-listed shares among the world's {len(world)} largest companies"
+    else:
+        movers = _premarket_movers()
+        universe = f"{len(config.WATCHLIST)} large U.S. stocks"
+    movers = _label(movers)
     return {
+        "universe": universe,
         "kind": "premarket",
         "date": d.isoformat(),
         "futures": _quotes(config.FUTURES),
