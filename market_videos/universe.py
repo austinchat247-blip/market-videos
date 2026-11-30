@@ -88,7 +88,7 @@ def _screen_region(region: str, min_cap_local: float) -> list[dict]:
                     return out
                 time.sleep(3 * (attempt + 1))
         quotes = (res or {}).get("quotes", [])
-        out += quotes
+        out += [dict(q, _region=region) for q in quotes]
         if len(quotes) < 250 or offset >= 750:
             return out
         offset += 250
@@ -140,6 +140,9 @@ def world_top(n: int = 500) -> list[dict]:
         if exch in SECONDARY_EXCHANGES or SECONDARY_SUFFIX.search(sym) or BDR.search(sym):
             continue
         cur, cap = q.get("currency", ""), q.get("marketCap")
+        home = REGIONS.get(q.get("_region", "us"), "USD")
+        if q.get("_region", "us") != "us" and cur not in (home, {"GBP": "GBp", "ZAR": "ZAc"}.get(home)):
+            continue        # e.g. a USD receipt traded in London: use the home listing instead
         rate, pct, price = rates.get(cur), q.get("regularMarketChangePercent"), q.get("regularMarketPrice")
         if not (cap and rate and pct is not None and price) or cap * rate > MAX_CAP_USD:
             continue
