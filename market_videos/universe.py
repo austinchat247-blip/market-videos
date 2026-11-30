@@ -21,6 +21,20 @@ REGIONS = {
     "au": "AUD", "sa": "SAR", "ae": "AED", "id": "IDR", "za": "ZAR",
 }
 MIN_CAP_USD = 25e9          # gather everything above this, then keep the top N
+MAX_CAP_USD = 7e12          # anything above this is a data error
+
+# Secondary venues that re-list foreign shares (often with wrong market caps / thin trading)
+SECONDARY_EXCHANGES = {"PNK", "OQB", "OQX", "OEM", "OTC", "FRA", "STU", "BER", "MUN", "DUS", "HAM", "HAN",
+                       "IOB", "CXE", "NEO", "DXE", "AQS", "TLO", "VIE"}
+SECONDARY_SUFFIX = re.compile(r"\.(F|SG|BE|MU|DU|HM|HA|IL|XC|NE|VI)$")
+BDR = re.compile(r"\d{2}\.SA$")       # Brazilian depositary receipts, e.g. AAPL34.SA
+FRIENDLY = {"space exploration technologies": "SpaceX", "taiwan semiconductor manufacturing": "TSMC",
+            "alphabet": "Alphabet", "meta platforms": "Meta", "berkshire hathaway": "Berkshire Hathaway",
+            "saudi arabian oil": "Saudi Aramco", "the progressive": "Progressive",
+            "the tjx companies": "TJX", "the home depot": "Home Depot", "the coca-cola": "Coca-Cola",
+            "the walt disney": "Disney", "the goldman sachs group": "Goldman Sachs"}
+_STOP = {"inc", "corp", "corporation", "co", "company", "ltd", "limited", "plc", "pbc", "ag", "se", "sa", "nv",
+         "class", "adr", "ads", "gdr", "drn", "cdr", "the", "and", "of", "&", "group", "holdings", "holding"}
 
 CURRENCY_SIGN = {"USD": "$", "EUR": "€", "GBP": "£", "GBp": "£", "JPY": "¥", "CNY": "¥", "HKD": "HK$",
                  "INR": "₹", "KRW": "₩", "TWD": "NT$", "CAD": "C$", "AUD": "A$", "CHF": "CHF ",
@@ -85,6 +99,10 @@ def display_name(q: dict, max_len: int = 26) -> str:
     n = re.split(r"\s+[-–—]\s+", n)[0]
     for _ in range(3):
         n = _SUFFIX.sub("", n).strip(" ,.")
+    low = n.lower()
+    for k, v in FRIENDLY.items():
+        if low.startswith(k):
+            return v
     if len(n) > max_len:  # trim at a word boundary: "Taiwan Semiconductor Manufacturing" -> "Taiwan Semiconductor"
         words, out = n.split(), ""
         for w in words:
@@ -92,11 +110,14 @@ def display_name(q: dict, max_len: int = 26) -> str:
                 break
             out = f"{out} {w}".strip()
         n = out or n[:max_len]
+    n = re.sub(r"(\s+(and|&|of|the|-))+$", "", n, flags=re.I).strip(" ,")
     return n
 
 
 def _key(name: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", name.lower())[:14]
+    """Company identity across listings: first two meaningful words."""
+    toks = [t for t in re.findall(r"[a-z0-9]+", name.lower()) if t not in _STOP and len(t) > 1]
+    return " ".join(toks[:2]) or name.lower()
 
 
 def world_top(n: int = 500) -> list[dict]:
@@ -115,11 +136,14 @@ def world_top(n: int = 500) -> list[dict]:
 
     best: dict[str, dict] = {}
     for q in raw:
+        sym, exch = q.get("symbol", ""), q.get("exchange", "")
+        if exch in SECONDARY_EXCHANGES or SECONDARY_SUFFIX.search(sym) or BDR.search(sym):
+            continue
         cur, cap = q.get("currency", ""), q.get("marketCap")
         rate, pct, price = rates.get(cur), q.get("regularMarketChangePercent"), q.get("regularMarketPrice")
-        if not (cap and rate and pct is not None and price):
+        if not (cap and rate and pct is not None and price) or cap * rate > MAX_CAP_USD:
             continue
-        name = display_name(q)
+        name = display_name({**q, "longName": q.get("longName") or q.get("shortName")})
         row = {
             "ticker": q["symbol"], "name": name, "price": round(float(price), 2),
             "pct": round(float(pct), 2), "currency": cur,
@@ -131,8 +155,6 @@ def world_top(n: int = 500) -> list[dict]:
         k = _key(name)
         # Same company listed twice (e.g. ADR + home market): keep the most-traded listing
         if k not in best or row["dollar_volume"] > best[k]["dollar_volume"]:
-            if k in best:
-                row["cap_usd"] = max(row["cap_usd"], best[k]["cap_usd"])
             best[k] = row
     rows = sorted(best.values(), key=lambda r: -r["cap_usd"])[:n]
     log.info("universe: %d raw listings -> top %d companies (smallest $%.0fB)",
