@@ -19,9 +19,30 @@ def duration(path: Path) -> float:
     return float(out.stdout.strip())
 
 
-async def _edge(text: str, out: Path, rate: str):
+async def _edge_once(text: str, out: Path, rate: str, voice: str):
     import edge_tts
-    await edge_tts.Communicate(text, config.VOICE, rate=rate).save(str(out))
+    await edge_tts.Communicate(text, voice, rate=rate).save(str(out))
+
+
+BACKUP_VOICES = ["en-US-ChristopherNeural", "en-US-GuyNeural"]
+
+
+def _edge(text: str, out: Path, rate: str):
+    """Retry transient voice-service drops; switch to a backup voice as a last resort."""
+    import time
+    voices = [config.VOICE] * 4 + BACKUP_VOICES
+    for i, voice in enumerate(voices):
+        try:
+            asyncio.run(_edge_once(text, out, rate, voice))
+            if out.exists() and out.stat().st_size > 0:
+                return
+            raise RuntimeError("empty audio")
+        except Exception as e:
+            if i == len(voices) - 1:
+                raise
+            wait = min(30, 5 * (i + 1))
+            log.warning("voice attempt %d (%s) failed: %s - retrying in %ds", i + 1, voice, e, wait)
+            time.sleep(wait)
 
 
 def _silent(text: str, out: Path):
@@ -43,7 +64,7 @@ def synthesize(segments: list[dict], workdir: Path, target_seconds: float,
             if offline:
                 _silent(seg["narration"], p)
             else:
-                asyncio.run(_edge(seg["narration"], p, rate))
+                _edge(seg["narration"], p, rate)
             paths.append(p)
         return paths
 
