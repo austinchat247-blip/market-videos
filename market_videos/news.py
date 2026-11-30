@@ -76,6 +76,7 @@ FOREIGN = ["india", "japan", "boj", "ueda", "rbi", "uk ", "britain", "europe", "
 def _brief(summary: str, title: str, max_words=38) -> str:
     """One or two complete sentences from the outlet's own description."""
     s = DATELINE.sub("", _clean(summary)).strip()
+    s = re.sub(r"^[A-Z][A-Z .,'-]{2,40}\((AP|Reuters)\)\s*[—–-]\s*", "", s)   # "NEW YORK (AP) — "
     if not s or s.lower().rstrip(".") == title.lower().rstrip("."):
         return ""
     truncated = s[-1] not in ".!?\"”’'"
@@ -88,7 +89,10 @@ def _brief(summary: str, title: str, max_words=38) -> str:
             if not cuts:
                 return ""
             s = s[:cuts[-1]].rstrip(" ,") + "."
-    if BAD_START.match(s):  # depends on context we don't have
+    if BAD_START.match(s) or s[0] in "\"“‘'":  # depends on context we don't have
+        return ""
+    toks = s.split()
+    if sum(any(ch.isdigit() for ch in t) for t in toks) > len(toks) * 0.25:  # data tables, not news
         return ""
     sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z“\"])", s)
     out = ""
@@ -165,7 +169,7 @@ def _score(x: dict, now: datetime) -> float:
     foreign = sum(1 for w in FOREIGN if w in t)
     s += 2 * min(us, 3)
     if foreign and not us:
-        s -= 6          # overseas story with no U.S. angle
+        return -99      # overseas story with no U.S. angle
     ts = _ts(x.get("published", ""))
     if ts:
         s -= min(6, (now - ts).total_seconds() / 3600 / 4)   # fresher is better
@@ -200,6 +204,8 @@ def top_stories(news_tickers, hours=30, limit=6) -> list[dict]:
         if not x["brief"] or any(j in f" {x['brief'].lower()} " for j in ("opinion", "?")):
             continue
         x["score"] = _score(x, now)
+        if x["score"] < 0:
+            continue
         rel = sum(pts * sum(1 for w in words if w in f" {x['brief'].lower()} ") for pts, words in MARKET_WORDS.items())
         if rel < 2:      # the summary itself must be about markets/economy
             continue
