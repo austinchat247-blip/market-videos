@@ -52,7 +52,7 @@ MARKET_WORDS = {
 JUNK = ["opinion", "commentary", "column", "here's why", "here’s why", "here's what", "here’s what", "how to",
         "should you", "is it time", "buy now", "best stocks", "stocks to buy", "top stocks", "millionaire",
         "retire", "401(k)", " ira ", "social security", "mortgage rates today", "credit card", "savings account",
-        "personal finance", " my ", " i ", " i'm ", "podcast", "video:", "watch:", "quiz", "newsletter",
+        "personal finance", " my ", " i ", " i'm ", " i’m ", " i've ", " i’ve ", " we're buying", "podcast", "video:", "watch:", "quiz", "newsletter",
         "dividend stock", "passive income", "jim cramer", "cramer", "motley", "if you invested", "would have",
         "better buy", "what's left", "what’s left", "deals on", "black friday deals", "gift", "?"]
 
@@ -203,6 +203,9 @@ def top_stories(news_tickers, hours=30, limit=6) -> list[dict]:
         x["publisher"], x["weight"] = rep
         low = f" {x['title'].lower()} "
         if any(j in low for j in JUNK):
+            continue
+        m = re.match(r"^([A-Z][\w.'’-]+(?: [A-Z][\w.'’-]+){0,2}): ", x["title"])
+        if m and m.group(1).lower() not in ("exclusive", "breaking", "update", "factbox", "explainer"):  # "Name Surname: ..." = interview/opinion
             continue
         ts = _ts(x.get("published", ""))
         if ts and now - ts > timedelta(hours=hours):

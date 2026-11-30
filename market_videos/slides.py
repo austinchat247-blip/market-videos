@@ -163,7 +163,10 @@ def _line_chart(points: list[dict], size=(1760, 760), tone: float | None = None)
 
 def _bar_chart(rows: list[dict], size=(1760, 760)) -> Image.Image:
     fig = plt.figure(figsize=(size[0] / 100, size[1] / 100), facecolor=[c / 255 for c in BG])
-    ax = fig.add_axes([0.2, 0.03, 0.78, 0.94])
+    longest = max((r["name"] for r in rows), key=len, default="")
+    lbl_w = len(longest) * 26 * 0.72 + 50           # generous label width in px at 26pt
+    left = min(0.4, lbl_w / size[0])
+    ax = fig.add_axes([left, 0.03, 0.97 - left, 0.94])
     _style(ax)
     ax.grid(False)
     rows = rows[::-1]
