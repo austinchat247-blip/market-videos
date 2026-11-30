@@ -93,7 +93,7 @@ def _brief(summary: str, title: str, max_words=75) -> str:
         return ""
     toks = s.split()
     caps = sum(1 for t in toks if len(t) > 2 and t.isupper() and t.isalpha())
-    if (sum(any(ch.isdigit() for ch in t) for t in toks) > len(toks) * 0.2 or caps >= 3
+    if (sum(any(ch.isdigit() for ch in t) for t in toks) > len(toks) * 0.2 or (caps >= 5 and caps > len(toks) * 0.2)
             or re.search(r"open high low|settle chg|open int", s, re.I)):  # data tables, not news
         return ""
     sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z“\"])", s)
@@ -214,8 +214,20 @@ def _article_text(url: str, publisher: str) -> str:
             pts = [p if p[-1:] in ".!?" else p + "." for p in pts if len(p.split()) >= 6]
             if pts:
                 return " ".join(pts[:3])
-    paras = [_clean(p) for p in re.findall(r"<p[^>]*>(.*?)</p>", page, re.S)]
-    paras = [p for p in paras if len(p.split()) >= 15 and not _SKIP_PARA.search(p)]
+    page = re.sub(r"<(script|style|noscript|svg)[^>]*>.*?</\1>", " ", page, flags=re.S | re.I)
+    m = re.search(r'<(article|div)[^>]+(?:class="[^"]*\b(?:body|caas-body|article-body)\b[^"]*"|data-testid="article-body")[^>]*>(.*)',
+                  page, re.S)
+    body = m.group(2) if m else page
+
+    def prose(p):
+        words = p.split()
+        letters = sum(c.isalpha() or c.isspace() for c in p)
+        common = sum(w.lower() in ("the", "a", "and", "of", "to", "in", "on", "for", "as", "said") for w in words)
+        return (len(words) >= 15 and letters / max(1, len(p)) > 0.85 and common >= 3
+                and not _SKIP_PARA.search(p))
+
+    paras = [_clean(p) for p in re.findall(r"<p[^>]*>(.*?)</p>", body, re.S)]
+    paras = [p for p in paras if prose(p)]
     return " ".join(paras[:3])
 
 
