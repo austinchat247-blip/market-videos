@@ -162,7 +162,7 @@ class Narrator:
             dir_ = "rose" if bp > 0 else "fell" if bp < 0 else "held steady"
             if live:
                 dir_ = {"rose": "is up", "fell": "is down", "held steady": "is steady"}[dir_]
-            mv = f" {abs(bp)} basis points" if bp else ""
+            mv = f" {abs(bp)} basis point{'s' if abs(bp) != 1 else ''}" if bp else ""
             return f"The ten-year Treasury yield {dir_}{mv}, to {v:.2f} percent."
         if n == "Crude Oil":
             return f"Oil {self.verb(p, not live, singular=True)}, to {num(v)} dollars a barrel."
@@ -293,11 +293,26 @@ class Narrator:
         glob = D.get("global") or []
         asia = [q for q in glob if q["ticker"] in ("^N225", "^HSI", "000001.SS")]
         eur = [q for q in glob if q not in asia]
+        today = self.d.isoformat()
+
+        def when(q):  # spoken day for a quote that is not from today
+            return date.fromisoformat(q["date"]).strftime("%A") if q.get("date") else "its last session"
+
         txt = ""
-        if asia:
-            txt += "In Asia overnight, " + lst([f"{name(q)} {self.verb(q['pct'])}" for q in asia]) + ". "
-        if eur:
-            txt += "In Europe, where trading is underway, " + lst([f"{name(q)} is {self._live(q['pct'])}" for q in eur]) + "."
+        fresh_asia = [q for q in asia if q.get("date", today) == today]
+        stale_asia = [q for q in asia if q not in fresh_asia]
+        if fresh_asia:
+            txt += "In Asia overnight, " + lst([f"{name(q)} {self.verb(q['pct'])}" for q in fresh_asia]) + ". "
+        if stale_asia:
+            txt += ("Updated figures from Asia weren't available yet. As of their last close, on "
+                    f"{when(stale_asia[0])}, " + lst([f"{name(q)} {self.verb(q['pct'])}" for q in stale_asia]) + ". ")
+        fresh_eur = [q for q in eur if q.get("date", today) == today]
+        stale_eur = [q for q in eur if q not in fresh_eur]
+        if fresh_eur:
+            txt += "In Europe, where trading is underway, " + lst([f"{name(q)} is {self._live(q['pct'])}" for q in fresh_eur]) + ". "
+        if stale_eur:
+            txt += (f"In Europe, as of {when(stale_eur[0])}'s close, "
+                    + lst([f"{name(q)} {self.verb(q['pct'])}" for q in stale_eur]) + ".")
         segs.append(("global", "Global markets", txt or "Overseas data was unavailable this morning."))
 
         segs.append(("macro", "Rates, dollar & commodities",

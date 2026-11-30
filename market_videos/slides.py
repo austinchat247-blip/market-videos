@@ -218,6 +218,10 @@ def render(seg: dict, data: dict, out: Path):
         dr.text((W / 2, 680), "For information only. Not investment advice.", font=F(32), fill=MUTED, anchor="mm")
     elif slide in ("indices", "futures", "global", "macro"):
         rows = data.get(slide) or []
+        if slide == "global":
+            rows = [dict(r, name=r["name"] + (f"  ({date.fromisoformat(r['date']).strftime('%a')} close)"
+                                              if r.get("date") and r["date"] != data["date"] else ""))
+                    for r in rows]
         if slide == "futures" and data.get("es_overnight"):
             _table(dr, rows, width=1000, row_h=120)
             ch = _line_chart(data["es_overnight"], size=(700, 560))
