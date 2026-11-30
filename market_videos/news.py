@@ -59,6 +59,7 @@ JUNK = ["opinion", "commentary", "column", "here's why", "here’s why", "here's
 
 def _clean(text: str) -> str:
     text = html.unescape(re.sub(r"<[^>]+>", " ", text or ""))
+    text = re.sub(r"[\u200b-\u200f\u2060\ufeff]", "", text)   # invisible zero-width characters
     return re.sub(r"\s+", " ", text).strip()
 
 
