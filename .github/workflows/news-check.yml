@@ -12,6 +12,16 @@ jobs:
           python - <<'PY'
           import logging; logging.basicConfig(level=logging.INFO)
           from market_videos import news, config
+          import requests, re
           for s in news.top_stories(config.NEWS_TICKERS):
-              print("STORY |", s["publisher"], "|", len(s["brief"].split()), "words |", s["headline"], "||", s["brief"])
+              u = s["link"]
+              try:
+                  r = requests.get(u, timeout=12, headers={"User-Agent": "Mozilla/5.0 (market-videos)"})
+                  code, n_p, kp = r.status_code, len(re.findall(r"<p[^>]*>", r.text)), "RenderKeyPoints" in r.text
+                  final = r.url
+              except Exception as e:
+                  code, n_p, kp, final = str(e)[:60], 0, False, ""
+              t = news._article_text(u, s["publisher"])
+              print("DBG |", s["publisher"], "|", code, "| p-tags", n_p, "| keypoints", kp, "| text words", len(t.split()), "|", u[:90], "->", final[:90])
+              print("     TEXT:", t[:300])
           PY
