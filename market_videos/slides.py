@@ -232,7 +232,7 @@ def _story_cards(dr, stories: list[dict], top=232, bottom=H - 110, gap=16):
             cards.append((st, hl, sl, h))
         return cards
 
-    for hs, ss, msl in [(46, 36, 4), (42, 34, 4), (40, 32, 3), (36, 30, 3), (34, 28, 3), (32, 27, 3)]:
+    for hs, ss, msl in [(44, 34, 5), (42, 32, 5), (40, 31, 5), (38, 30, 5), (36, 29, 5), (34, 28, 5)]:
         cards = layout(hs, ss, msl)
         if sum(c[3] for c in cards) + gap * (n - 1) <= bottom - top:
             break

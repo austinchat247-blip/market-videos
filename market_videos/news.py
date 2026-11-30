@@ -73,8 +73,8 @@ FOREIGN = ["india", "japan", "boj", "ueda", "rbi", "uk ", "britain", "europe", "
            "australia", "canada", "korea", "brazil", "mexico"]
 
 
-def _brief(summary: str, title: str, max_words=55) -> str:
-    """One or two complete sentences from the outlet's own description."""
+def _brief(summary: str, title: str, max_words=75) -> str:
+    """Up to three complete sentences from the outlet's own text."""
     s = DATELINE.sub("", _clean(summary)).strip()
     s = re.sub(r"^[A-Z][A-Z .,'-]{2,40}\((AP|Reuters)\)\s*[—–-]\s*", "", s)   # "NEW YORK (AP) — "
     if not s or s.lower().rstrip(".") == title.lower().rstrip("."):
@@ -103,7 +103,7 @@ def _brief(summary: str, title: str, max_words=55) -> str:
         if len(cand.split()) > max_words and out:
             break
         out = cand
-        if len(out.split()) >= 30 or out.count(". ") >= 1:
+        if len(out.split()) >= 50 or len(re.findall(r"[.!?](\s|$)", out)) >= 3:
             break
     words = out.split()
     if len(words) > max_words:  # one very long sentence: cut at a clause boundary
@@ -162,8 +162,10 @@ def _yahoo(tickers) -> list[dict]:
             c = it.get("content", it)
             prov = c.get("provider", {})
             pub = prov.get("displayName") if isinstance(prov, dict) else c.get("publisher")
+            link = ((c.get("canonicalUrl") or {}).get("url") or (c.get("clickThroughUrl") or {}).get("url") or "")
             out.append({"title": _clean(c.get("title", "")), "summary": _clean(c.get("summary", "")),
-                        "publisher": pub or "", "published": c.get("pubDate") or c.get("displayTime") or ""})
+                        "publisher": pub or "", "published": c.get("pubDate") or c.get("displayTime") or "",
+                        "link": link})
     return out
 
 
@@ -187,6 +189,34 @@ def _similar(a: str, b: str) -> bool:
     wa = {w for w in re.findall(r"[a-z]{4,}", a.lower())}
     wb = {w for w in re.findall(r"[a-z]{4,}", b.lower())}
     return bool(wa and wb) and len(wa & wb) / min(len(wa), len(wb)) >= 0.5
+
+
+_SKIP_PARA = re.compile(r"sign up|subscribe|reporting by|editing by|writing by|additional reporting|©|"
+                        r"all rights reserved|click here|read more|related:|getty images|this story", re.I)
+
+
+def _article_text(url: str, publisher: str) -> str:
+    """Opening of the article: CNBC 'Key Points' bullets, else the first body paragraphs."""
+    if not url:
+        return ""
+    import requests
+    try:
+        r = requests.get(url, timeout=12, headers={"User-Agent": "Mozilla/5.0 (market-videos)"})
+        if r.status_code != 200:
+            return ""
+        page = r.text
+    except Exception:
+        return ""
+    if "cnbc.com" in url:
+        m = re.search(r'class="RenderKeyPoints[^"]*".*?</ul>', page, re.S)
+        if m:
+            pts = [_clean(li) for li in re.findall(r"<li[^>]*>(.*?)</li>", m.group(0), re.S)]
+            pts = [p if p[-1:] in ".!?" else p + "." for p in pts if len(p.split()) >= 6]
+            if pts:
+                return " ".join(pts[:3])
+    paras = [_clean(p) for p in re.findall(r"<p[^>]*>(.*?)</p>", page, re.S)]
+    paras = [p for p in paras if len(p.split()) >= 15 and not _SKIP_PARA.search(p)]
+    return " ".join(paras[:3])
 
 
 def top_stories(news_tickers, hours=30, limit=6) -> list[dict]:
@@ -226,7 +256,11 @@ def top_stories(news_tickers, hours=30, limit=6) -> list[dict]:
         if any(_similar(x["title"] + " " + x["brief"], y["title"] + " " + y["brief"]) for y in out):
             continue
         x["headline"] = _headline(x["title"])
-        out.append({k: x[k] for k in ("title", "headline", "brief", "publisher", "published")})
+        # Go deeper than the feed's one-liner when the article can be read
+        longer = _brief(_article_text(x.get("link", ""), x["publisher"]), x["title"])
+        if longer and len(longer.split()) > len(x["brief"].split()) + 8 and not BAD_START.match(longer):
+            x["brief"] = longer
+        out.append({k: x.get(k, "") for k in ("title", "headline", "brief", "publisher", "published", "link")})
         if len(out) >= limit:
             break
     log.info("news: %d raw items -> %d stories", len(raw), len(out))

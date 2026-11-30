@@ -132,12 +132,13 @@ def _list(items: list[str]) -> str:
 
 
 def _story(item: dict) -> str:
-    """Spoken one-to-two sentence summary with attribution."""
+    """Spoken summary with attribution up front."""
     b = item.get("brief") or ""
     if not b:
         return ""
-    body = b[:-1] if b.endswith(".") else b
-    return f"{body}, according to {item['publisher']}."
+    src = item["publisher"]
+    src = src[0].upper() + src[1:]
+    return f"{src} reports: {b}"
 
 
 def _news_lines(data, n=4) -> str:
