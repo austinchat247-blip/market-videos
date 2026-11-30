@@ -23,7 +23,7 @@ FG = (15, 23, 42)          # primary text
 SUBTLE = (51, 65, 85)      # body text (story summaries)
 MUTED = (93, 104, 122)     # labels, footer
 ACCENT = (29, 91, 214)     # brand blue
-UP = (21, 128, 61)         # green
+UP = (16, 110, 52)         # green
 DOWN = (190, 30, 45)       # red
 
 
