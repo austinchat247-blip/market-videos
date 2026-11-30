@@ -9,7 +9,7 @@ VOICE = "en-US-AndrewNeural"       # any `edge-tts --list-voices` name
 WORDS_PER_MINUTE = 135             # measured pace of the Edge voice incl. pauses
 
 # Target video lengths in seconds
-TARGET_SECONDS = {"recap": 180, "premarket": 180}
+TARGET_SECONDS = {"recap": 210, "premarket": 210}
 
 # Local hour (ET) each video should be published at
 TARGET_HOUR = {"premarket": 8, "recap": 17}

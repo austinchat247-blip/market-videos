@@ -154,12 +154,25 @@ def template_script(data: dict) -> dict:
     # Fill the stories segment with as many summaries as fit the time budget.
     used = sum(len(c.split()) for _, _, c in segs) + 40  # + outro
     budget = _word_target(data["kind"]) - used
-    best, count = "It was a relatively quiet news day for the markets.", 0
-    for n in range(1, 5):
+    count, best_gap = 0, None
+    for n in range(1, 5):  # up to four stories: whichever count lands closest to the target length
         cand = _news_lines(data, n)
-        if cand and len(cand.split()) + 6 <= budget:
-            best, count = cand, n
-    segs.append(("headlines", "Top stories", "Now, the top stories. " + best if count else best))
+        if not cand:
+            break
+        words = len(cand.split()) + 6
+        if words > budget * 1.08 + 10:
+            break
+        gap = abs(budget - words)
+        if best_gap is None or gap < best_gap:
+            count, best_gap = n, gap
+    if count:
+        stories = [_story(i) for i in data.get("news", [])[:count]]
+        for k in range(0, count, 2):  # two stories per slide keeps text large
+            text = " ".join(stories[k:k + 2])
+            segs.append(("headlines", "Top stories" if k == 0 else "More top stories",
+                         ("Now, the top stories. " if k == 0 else "") + text))
+    else:
+        segs.append(("headlines", "Top stories", "It was a relatively quiet news day for the markets."))
     segs.append(("outro", config.BRAND,
                  ("That's your market recap. "
                   if data["kind"] == "recap" else
@@ -168,8 +181,10 @@ def template_script(data: dict) -> dict:
     order = SLIDE_TYPES[data["kind"]]
     segs.sort(key=lambda s: order.index(s[0]))
     segments = [{"slide": a, "headline": b, "narration": c} for a, b, c in segs]
+    k = 0
     for s_ in segments:
         if s_["slide"] == "headlines":
-            s_["count"] = count
+            s_["stories"] = list(range(k, min(k + 2, count)))
+            k += 2
     return {"title": f"{'Market Recap' if data['kind']=='recap' else 'Pre-Market Briefing'} - {d}",
             "segments": segments}

@@ -1,11 +1,11 @@
 # Market Videos
 
-Produces two narrated 3-minute videos **on demand** (there is no automatic schedule):
+Produces two narrated 3½-minute videos **on demand** (there is no automatic schedule):
 
 | Video | File name | Length | Content |
 |---|---|---|---|
-| Market preview (before the open) | `Market preview.mp4` | 3 min | Stock futures, overnight Asia/Europe, rates/dollar/oil/gold/bitcoin, pre-market movers, earnings today, headlines |
-| Market recap (after the close) | `market recap.mp4` | 3 min | Index closes, S&P 500 intraday chart, sector scorecard, top gainers/losers, macro, headlines |
+| Market preview (before the open) | `Market preview.mp4` | 3.5 min | Stock futures, overnight Asia/Europe, rates/dollar/oil/gold/bitcoin, pre-market movers, earnings today, headlines |
+| Market recap (after the close) | `market recap.mp4` | 3.5 min | Index closes, S&P 500 intraday chart, sector scorecard, top gainers/losers, macro, headlines |
 
 To make one: Actions → *Market videos* → *Run workflow* → pick `premarket` (Market preview) or `recap` (market recap), optionally a date.
 

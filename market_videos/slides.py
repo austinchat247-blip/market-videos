@@ -194,6 +194,52 @@ def _ellipsize(dr, text, font, max_w) -> str:
     return text.rstrip(" ,.:;—-") + "…"
 
 
+def _story_cards(dr, stories: list[dict], top=232, bottom=H - 110, gap=16):
+    """Source label, headline, then a short summary for each story; fonts shrink to fit."""
+    if not stories:
+        return
+    x_text, tw = 124, W - 260
+    n = len(stories)
+    head_lines = 2
+
+    def layout(hs, ss, max_sum_lines):
+        cards = []
+        for st in stories:
+            head = st.get("headline") or st.get("title") or ""
+            hl = _wrap(dr, head, F(hs, True), tw)
+            if len(hl) > head_lines:
+                hl = hl[:head_lines]
+                hl[-1] = _ellipsize(dr, hl[-1] + " …", F(hs, True), tw)
+            sl = _wrap(dr, st["brief"], F(ss), tw)
+            if len(sl) > max_sum_lines:
+                sl = sl[:max_sum_lines]
+                sl[-1] = _ellipsize(dr, sl[-1] + " …", F(ss), tw)
+            h = 26 + 26 + 14 + len(hl) * hs * 1.22 + 12 + len(sl) * ss * 1.36 + 26
+            cards.append((st, hl, sl, h))
+        return cards
+
+    for hs, ss, msl in [(46, 36, 4), (42, 34, 4), (40, 32, 3), (36, 30, 3), (34, 28, 3), (32, 27, 3)]:
+        cards = layout(hs, ss, msl)
+        if sum(c[3] for c in cards) + gap * (n - 1) <= bottom - top:
+            break
+    y = top
+    for st, hl, sl, h in cards:
+        dr.rounded_rectangle([80, y, W - 80, y + h], radius=16, fill=PANEL)
+        dr.rounded_rectangle([80, y, 92, y + h], radius=6, fill=ACCENT)
+        src = st["publisher"][4:] if st["publisher"].lower().startswith("the ") else st["publisher"]
+        yy = y + 26
+        dr.text((x_text, yy), src.upper(), font=F(24, True), fill=ACCENT)
+        yy += 26 + 14
+        for ln in hl:
+            dr.text((x_text, yy), ln, font=F(hs, True), fill=FG)
+            yy += hs * 1.22
+        yy += 12
+        for ln in sl:
+            dr.text((x_text, yy), ln, font=F(ss), fill=(200, 208, 224))
+            yy += ss * 1.36
+        y += h + gap * 2
+
+
 def render(seg: dict, data: dict, out: Path):
     kind, d, slide = data["kind"], data["date"], seg["slide"]
     img, dr = _base(seg["headline"], kind, d)
@@ -253,30 +299,10 @@ def render(seg: dict, data: dict, out: Path):
                 txt = "EARNINGS TODAY:  " + ", ".join(earn)
                 dr.text((80, H - 175), txt, font=F(_fit(dr, txt, 34, W - 160, True), True), fill=ACCENT)
     elif slide == "headlines":
-        stories = [n for n in (data.get("news") or []) if n.get("brief")][:seg.get("count", 4) or 0]
+        allst = [n for n in (data.get("news") or []) if n.get("brief")]
+        idx = seg.get("stories", list(range(min(2, len(allst)))))
+        stories = [allst[i] for i in idx if i < len(allst)]
         if not stories:
             dr.text((80, 260), "A quiet news day for the markets.", font=F(44, True), fill=MUTED)
-        n = max(1, len(stories))
-        top, bottom, gap = 240, H - 120, 18
-        box_h = min(230, (bottom - top - gap * (n - 1)) // n)
-        for i, st in enumerate(stories):
-            y = top + i * (box_h + gap)
-            dr.rounded_rectangle([80, y, W - 80, y + box_h], radius=16, fill=PANEL)
-            dr.rounded_rectangle([80, y, 92, y + box_h], radius=6, fill=ACCENT)
-            src = st["publisher"][4:] if st["publisher"].lower().startswith("the ") else st["publisher"]
-            dr.text((124, y + 22), src.upper(), font=F(24, True), fill=ACCENT)
-            avail_h = box_h - 70
-            fs = 38
-            while fs > 24:
-                lines = _wrap(dr, st["brief"], F(fs, True), W - 260)
-                if len(lines) * fs * 1.3 <= avail_h:
-                    break
-                fs -= 2
-            lines = _wrap(dr, st["brief"], F(fs, True), W - 260)
-            max_lines = max(1, int(avail_h // (fs * 1.3)))
-            if len(lines) > max_lines:
-                lines = lines[:max_lines]
-                lines[-1] = _ellipsize(dr, lines[-1] + " …", F(fs, True), W - 260)
-            for j, ln in enumerate(lines):
-                dr.text((124, y + 60 + j * fs * 1.3), ln, font=F(fs, True), fill=FG)
+        _story_cards(dr, stories)
     img.save(out)

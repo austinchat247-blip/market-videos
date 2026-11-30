@@ -73,7 +73,7 @@ FOREIGN = ["india", "japan", "boj", "ueda", "rbi", "uk ", "britain", "europe", "
            "australia", "canada", "korea", "brazil", "mexico"]
 
 
-def _brief(summary: str, title: str, max_words=38) -> str:
+def _brief(summary: str, title: str, max_words=55) -> str:
     """One or two complete sentences from the outlet's own description."""
     s = DATELINE.sub("", _clean(summary)).strip()
     s = re.sub(r"^[A-Z][A-Z .,'-]{2,40}\((AP|Reuters)\)\s*[—–-]\s*", "", s)   # "NEW YORK (AP) — "
@@ -103,7 +103,7 @@ def _brief(summary: str, title: str, max_words=38) -> str:
         if len(cand.split()) > max_words and out:
             break
         out = cand
-        if len(out.split()) >= 14:
+        if len(out.split()) >= 30 or out.count(". ") >= 1:
             break
     words = out.split()
     if len(words) > max_words:  # one very long sentence: cut at a clause boundary
@@ -114,6 +114,11 @@ def _brief(summary: str, title: str, max_words=38) -> str:
     if out and out[-1] not in ".!?":
         out += "."
     return out if len(out.split()) >= 8 else ""
+
+
+def _headline(title: str) -> str:
+    t = re.sub(r"\s*[-|–—]\s*(Reuters|AP|Bloomberg|CNBC|WSJ|MarketWatch|Barron's)\s*$", "", title.strip())
+    return re.sub(r"\s*\((Reuters|AP)\)\s*$", "", t).strip()
 
 
 def _ts(s: str) -> datetime | None:
@@ -217,7 +222,8 @@ def top_stories(news_tickers, hours=30, limit=6) -> list[dict]:
     for x in picked:
         if any(_similar(x["title"] + " " + x["brief"], y["title"] + " " + y["brief"]) for y in out):
             continue
-        out.append({k: x[k] for k in ("title", "brief", "publisher", "published")})
+        x["headline"] = _headline(x["title"])
+        out.append({k: x[k] for k in ("title", "headline", "brief", "publisher", "published")})
         if len(out) >= limit:
             break
     log.info("news: %d raw items -> %d stories", len(raw), len(out))
