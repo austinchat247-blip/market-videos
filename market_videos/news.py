@@ -62,10 +62,33 @@ def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+DATELINE = re.compile(r"^(By [A-Z][\w.' -]+?(?:,? and [A-Z][\w.' -]+?)?\s+)?"
+                      r"([A-Z][A-Za-z .,/]*?,?\s*)?[A-Z][a-z]{2}\.? \d{1,2} \((Reuters|AP|Bloomberg)\)\s*[-–—]\s*")
+BAD_START = re.compile(r"^(But|And|However|Meanwhile|Still|Also|That|This|These|Those|It|Its|He|She|They|"
+                       r"His|Her|Their|In (January|February|March|April|May|June|July|August|September|October|"
+                       r"November|December)|[A-Z][a-z]+ (said|says|pointed|noted|told|added|warned|argued|wrote))\b")
+US_WORDS = ["u.s.", "us ", "american", "wall street", "s&p", "dow", "nasdaq", "fed ", "federal reserve",
+            "treasury", "treasuries", "dollar", "stocks", "washington", "trump", "white house", "jobs report"]
+FOREIGN = ["india", "japan", "boj", "ueda", "rbi", "uk ", "britain", "europe", "ecb", "china", "germany",
+           "australia", "canada", "korea", "brazil", "mexico"]
+
+
 def _brief(summary: str, title: str, max_words=38) -> str:
     """One or two complete sentences from the outlet's own description."""
-    s = _clean(summary)
+    s = DATELINE.sub("", _clean(summary)).strip()
     if not s or s.lower().rstrip(".") == title.lower().rstrip("."):
+        return ""
+    truncated = s[-1] not in ".!?\"”’'"
+    if truncated:  # feed cut the text mid-sentence: keep only complete sentences
+        if re.search(r"[.!?] ", s):
+            s = s[:max(s.rfind(". "), s.rfind("! "), s.rfind("? ")) + 1]
+        else:  # single cut-off sentence: end it at the last clause boundary
+            cuts = [m.start() for m in re.finditer(r",\s| as | while | after | amid | but ", s)]
+            cuts = [c for c in cuts if len(s[:c].split()) >= 12]
+            if not cuts:
+                return ""
+            s = s[:cuts[-1]].rstrip(" ,") + "."
+    if BAD_START.match(s):  # depends on context we don't have
         return ""
     sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z“\"])", s)
     out = ""
@@ -133,11 +156,19 @@ def _yahoo(tickers) -> list[dict]:
     return out
 
 
-def _score(x: dict) -> float:
-    t = f" {x['title'].lower()} {x['summary'].lower()} "
+def _score(x: dict, now: datetime) -> float:
+    t = f" {x['title'].lower()} {x['brief'].lower()} "
     s = x["weight"]
     for pts, words in MARKET_WORDS.items():
         s += pts * sum(1 for w in words if w in t)
+    us = sum(1 for w in US_WORDS if w in t)
+    foreign = sum(1 for w in FOREIGN if w in t)
+    s += 2 * min(us, 3)
+    if foreign and not us:
+        s -= 6          # overseas story with no U.S. angle
+    ts = _ts(x.get("published", ""))
+    if ts:
+        s -= min(6, (now - ts).total_seconds() / 3600 / 4)   # fresher is better
     return s
 
 
@@ -168,8 +199,9 @@ def top_stories(news_tickers, hours=30, limit=6) -> list[dict]:
         x["brief"] = _brief(x["summary"], x["title"])
         if not x["brief"] or any(j in f" {x['brief'].lower()} " for j in ("opinion", "?")):
             continue
-        x["score"] = _score(x)
-        if x["score"] < x["weight"] + 2:      # needs some market relevance
+        x["score"] = _score(x, now)
+        rel = sum(pts * sum(1 for w in words if w in f" {x['brief'].lower()} ") for pts, words in MARKET_WORDS.items())
+        if rel < 2:      # the summary itself must be about markets/economy
             continue
         picked.append(x)
     picked.sort(key=lambda x: -x["score"])
