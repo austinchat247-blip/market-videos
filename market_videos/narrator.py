@@ -22,7 +22,7 @@ COMPANY = {
     "QCOM": "Qualcomm", "TXN": "Texas Instruments", "CSCO": "Cisco", "DIS": "Disney", "NKE": "Nike",
     "BA": "Boeing", "CAT": "Caterpillar", "GS": "Goldman Sachs", "MS": "Morgan Stanley",
     "PLTR": "Palantir", "UBER": "Uber", "SHOP": "Shopify", "COIN": "Coinbase", "MU": "Micron",
-    "PYPL": "PayPal", "SBUX": "Starbucks", "T": "A T and T", "VZ": "Verizon", "DELL": "Dell",
+    "PYPL": "PayPal", "SBUX": "Starbucks", "T": "A T and T", "VZ": "Verizon", "DELL": "Dell", "ANT": "Anthropic",
 }
 
 SPOKEN = {

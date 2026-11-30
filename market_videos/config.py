@@ -67,6 +67,7 @@ WATCHLIST = [
     "AMD", "CRM", "ORCL", "ADBE", "WMT", "BAC", "KO", "PEP", "MRK", "ABBV",
     "CVX", "INTC", "QCOM", "TXN", "CSCO", "DIS", "NKE", "BA", "CAT", "GS",
     "MS", "PLTR", "UBER", "SHOP", "COIN", "MU", "PYPL", "SBUX", "T", "VZ",
+    "ANT",  # Anthropic (Nasdaq IPO Nov 19, 2026)
 ]
 
 NEWS_TICKERS = ["SPY", "QQQ", "DIA", "^GSPC", "^DJI", "^IXIC", "^TNX", "CL=F"]
