@@ -92,7 +92,9 @@ def _brief(summary: str, title: str, max_words=38) -> str:
     if BAD_START.match(s) or s[0] in "\"“‘'":  # depends on context we don't have
         return ""
     toks = s.split()
-    if sum(any(ch.isdigit() for ch in t) for t in toks) > len(toks) * 0.25:  # data tables, not news
+    caps = sum(1 for t in toks if len(t) > 2 and t.isupper() and t.isalpha())
+    if (sum(any(ch.isdigit() for ch in t) for t in toks) > len(toks) * 0.2 or caps >= 3
+            or re.search(r"open high low|settle chg|open int", s, re.I)):  # data tables, not news
         return ""
     sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z“\"])", s)
     out = ""
