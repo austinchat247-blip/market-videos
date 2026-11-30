@@ -15,7 +15,8 @@ To make one: Actions → *Market videos* → *Run workflow* → pick `premarket`
 yfinance data ──► script writer ──► Edge neural voice ──► slides (Pillow/matplotlib) ──► ffmpeg MP4
 ```
 
-- `market_videos/data.py` – pulls quotes, intraday charts, movers and headlines (free, no key)
+- `market_videos/data.py` – pulls quotes, intraday charts and movers (free, no key)
+- `market_videos/news.py` – top stories from reputable outlets only (CNBC, WSJ, MarketWatch, Federal Reserve feeds; Reuters/AP/Bloomberg/Barron's via Yahoo), told as brief summaries with attribution; clickbait, opinion, personal-finance and overseas-only stories are filtered out
 - `market_videos/narrator.py` – free rule-based script writer (anchor-style phrasing, no API key, no cost)
 - `market_videos/script.py` – picks the writer; optionally uses Claude if an `ANTHROPIC_API_KEY` secret is ever added (not required)
 - `market_videos/tts.py` – Microsoft Edge neural TTS (free), auto-adjusts speaking rate to hit the target length
