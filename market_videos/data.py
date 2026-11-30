@@ -151,7 +151,7 @@ def collect_recap(d: date) -> dict:
         world = fresh(_world())
     if world:
         stocks = sorted(world, key=lambda r: r["pct"], reverse=True)
-        universe = f"world's {len(world)} largest companies"
+        universe = "world's 500 largest companies"
     else:  # fallback: fixed watchlist (also used for past dates)
         stocks = sorted(_quotes(config.WATCHLIST, as_of=d), key=lambda r: r["pct"], reverse=True)
         universe = f"{len(stocks)} large U.S. stocks"
