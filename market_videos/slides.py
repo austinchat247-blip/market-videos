@@ -14,13 +14,22 @@ from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 from . import config  # noqa: E402
 
 W, H = 1920, 1080
-BG = (11, 16, 28)
-PANEL = (22, 30, 48)
-FG = (236, 240, 246)
-MUTED = (140, 152, 175)
-ACCENT = (64, 156, 255)
-UP = (34, 197, 94)
-DOWN = (239, 68, 68)
+# Light theme (all text colors meet WCAG AA contrast on BG and PANEL)
+BG = (244, 246, 250)       # page
+PANEL = (255, 255, 255)    # cards / table rows
+BORDER = (222, 227, 236)   # card outlines
+GRID = (226, 231, 239)     # chart gridlines
+FG = (15, 23, 42)          # primary text
+SUBTLE = (51, 65, 85)      # body text (story summaries)
+MUTED = (93, 104, 122)     # labels, footer
+ACCENT = (29, 91, 214)     # brand blue
+UP = (21, 128, 61)         # green
+DOWN = (190, 30, 45)       # red
+
+
+def tint(col, amount=0.13):
+    """Light background tint of a color, for value pills."""
+    return tuple(int(255 - (255 - c) * amount) for c in col)
 
 
 def _font_path(bold: bool) -> str | None:
@@ -98,13 +107,13 @@ def _table(dr: ImageDraw.ImageDraw, rows: list[dict], x0=80, y0=240, width=W - 1
     price_r = px1 - pill_w - gap
     for i, r in enumerate(rows):
         y = y0 + i * row_h
-        dr.rounded_rectangle([x0, y, x0 + width, y + row_h - 14], radius=14, fill=PANEL)
+        dr.rounded_rectangle([x0, y, x0 + width, y + row_h - 14], radius=14, fill=PANEL, outline=BORDER, width=2)
         cy = y + (row_h - 14) / 2
         dr.text((x0 + pad, cy), names[i], font=F(fs, True), fill=FG, anchor="lm")
         dr.text((price_r, cy), prices[i], font=F(fs), fill=FG, anchor="rm")
         col = _color(r["pct"])
         dr.rounded_rectangle([px1 - pill_w, cy - fs * 0.75, px1, cy + fs * 0.75], radius=12,
-                             fill=tuple(int(c * 0.25) for c in col))
+                             fill=tint(col))
         dr.text((px1 - pill_w / 2, cy), pcts[i], font=F(fs, True), fill=col, anchor="mm")
 
 
@@ -120,21 +129,22 @@ def _style(ax):
     ax.set_facecolor([c / 255 for c in BG])
     for sp in ax.spines.values():
         sp.set_visible(False)
-    ax.tick_params(colors=[c / 255 for c in MUTED], labelsize=20, length=0, pad=10)
-    ax.grid(axis="y", color=[c / 255 for c in PANEL], linewidth=1.5)
+    ax.tick_params(colors=[c / 255 for c in SUBTLE], labelsize=22, length=0, pad=10)
+    ax.grid(axis="y", color=[c / 255 for c in GRID], linewidth=1.5)
     ax.set_axisbelow(True)
 
 
-def _line_chart(points: list[dict], size=(1760, 760)) -> Image.Image | None:
+def _line_chart(points: list[dict], size=(1760, 760), tone: float | None = None) -> Image.Image | None:
     if len(points) < 3:
         return None
     from matplotlib.ticker import FuncFormatter, MaxNLocator
     fig = plt.figure(figsize=(size[0] / 100, size[1] / 100), facecolor=[c / 255 for c in BG])
-    ax = fig.add_axes([0.12 if size[0] < 1000 else 0.07, 0.12, 0.85 if size[0] < 1000 else 0.9, 0.82])
+    narrow = size[0] < 1000
+    ax = fig.add_axes([0.15 if narrow else 0.07, 0.12, 0.78 if narrow else 0.89, 0.82])
     _style(ax)
     ys = [p["close"] for p in points]
     xs = list(range(len(ys)))
-    col = [c / 255 for c in _color(ys[-1] - ys[0])]
+    col = [c / 255 for c in _color(tone if tone is not None else ys[-1] - ys[0])]
     ax.plot(xs, ys, color=col, linewidth=4)
     lo, hi = min(ys), max(ys)
     padv = (hi - lo) * 0.08 or 1
@@ -142,10 +152,11 @@ def _line_chart(points: list[dict], size=(1760, 760)) -> Image.Image | None:
     ax.fill_between(xs, ys, lo - padv, color=col, alpha=0.15)
     ax.yaxis.set_major_locator(MaxNLocator(5))
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
-    n_ticks = 4 if size[0] < 1000 else 7
+    n_ticks = 4 if narrow else 7
     step = max(1, len(points) // n_ticks)
-    ax.set_xticks(xs[::step])
-    ax.set_xticklabels([p["t"] for p in points][::step])
+    ticks = [x for x in xs[::step] if x <= len(xs) - 1 - step * 0.4]  # keep last label off the edge
+    ax.set_xticks(ticks)
+    ax.set_xticklabels([points[x]["t"] for x in ticks])
     ax.set_xlim(0, len(xs) - 1)
     return _mpl_to_img(fig)
 
@@ -224,18 +235,18 @@ def _story_cards(dr, stories: list[dict], top=232, bottom=H - 110, gap=16):
             break
     y = top
     for st, hl, sl, h in cards:
-        dr.rounded_rectangle([80, y, W - 80, y + h], radius=16, fill=PANEL)
+        dr.rounded_rectangle([80, y, W - 80, y + h], radius=16, fill=PANEL, outline=BORDER, width=2)
         dr.rounded_rectangle([80, y, 92, y + h], radius=6, fill=ACCENT)
         src = st["publisher"][4:] if st["publisher"].lower().startswith("the ") else st["publisher"]
         yy = y + 26
-        dr.text((x_text, yy), src.upper(), font=F(24, True), fill=ACCENT)
+        dr.text((x_text, yy), src.upper(), font=F(26, True), fill=ACCENT)
         yy += 26 + 14
         for ln in hl:
             dr.text((x_text, yy), ln, font=F(hs, True), fill=FG)
             yy += hs * 1.22
         yy += 12
         for ln in sl:
-            dr.text((x_text, yy), ln, font=F(ss), fill=(200, 208, 224))
+            dr.text((x_text, yy), ln, font=F(ss), fill=SUBTLE)
             yy += ss * 1.36
         y += h + gap * 2
 
@@ -270,9 +281,10 @@ def render(seg: dict, data: dict, out: Path):
                     for r in rows]
         if slide == "futures" and data.get("es_overnight"):
             _table(dr, rows, width=1000, row_h=120)
-            ch = _line_chart(data["es_overnight"], size=(700, 560))
+            es = next((r for r in rows if r.get("ticker") == "ES=F"), None)
+            ch = _line_chart(data["es_overnight"], size=(700, 560), tone=es["pct"] if es else None)
             if ch:
-                dr.text((1140, 240), "S&P 500 FUTURES, LATEST SESSION", font=F(24, True), fill=MUTED)
+                dr.text((1140, 240), "S&P 500 FUTURES, LATEST SESSION", font=F(26, True), fill=MUTED)
                 img.paste(ch, (1140, 290))
         else:
             _table(dr, rows)
