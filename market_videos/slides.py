@@ -253,22 +253,30 @@ def render(seg: dict, data: dict, out: Path):
                 txt = "EARNINGS TODAY:  " + ", ".join(earn)
                 dr.text((80, H - 175), txt, font=F(_fit(dr, txt, 34, W - 160, True), True), fill=ACCENT)
     elif slide == "headlines":
-        y = 250
-        for n in (data.get("news") or [])[:5]:
-            lines = _wrap(dr, n["title"], F(40, True), W - 220)
-            if len(lines) > 2:
-                lines = lines[:2]
-                while dr.textlength(lines[1] + "…", font=F(40, True)) > W - 220:
-                    lines[1] = lines[1].rsplit(" ", 1)[0]
-                lines[1] = lines[1].rstrip(",.:;—-") + "…"
-            if y + 54 * len(lines) + 40 > H - 120:
-                break
-            dr.ellipse([84, y + 14, 100, y + 30], fill=ACCENT)
-            for ln in lines:
-                dr.text((130, y), ln, font=F(40, True), fill=FG)
-                y += 54
-            if n.get("publisher"):
-                dr.text((130, y), n["publisher"], font=F(26), fill=MUTED)
-                y += 40
-            y += 34
+        stories = [n for n in (data.get("news") or []) if n.get("brief")][:seg.get("count", 4) or 0]
+        if not stories:
+            dr.text((80, 260), "A quiet news day for the markets.", font=F(44, True), fill=MUTED)
+        n = max(1, len(stories))
+        top, bottom, gap = 240, H - 120, 18
+        box_h = min(230, (bottom - top - gap * (n - 1)) // n)
+        for i, st in enumerate(stories):
+            y = top + i * (box_h + gap)
+            dr.rounded_rectangle([80, y, W - 80, y + box_h], radius=16, fill=PANEL)
+            dr.rounded_rectangle([80, y, 92, y + box_h], radius=6, fill=ACCENT)
+            src = st["publisher"][4:] if st["publisher"].lower().startswith("the ") else st["publisher"]
+            dr.text((124, y + 22), src.upper(), font=F(24, True), fill=ACCENT)
+            avail_h = box_h - 70
+            fs = 38
+            while fs > 24:
+                lines = _wrap(dr, st["brief"], F(fs, True), W - 260)
+                if len(lines) * fs * 1.3 <= avail_h:
+                    break
+                fs -= 2
+            lines = _wrap(dr, st["brief"], F(fs, True), W - 260)
+            max_lines = max(1, int(avail_h // (fs * 1.3)))
+            if len(lines) > max_lines:
+                lines = lines[:max_lines]
+                lines[-1] = _ellipsize(dr, lines[-1] + " …", F(fs, True), W - 260)
+            for j, ln in enumerate(lines):
+                dr.text((124, y + 60 + j * fs * 1.3), ln, font=F(fs, True), fill=FG)
     img.save(out)

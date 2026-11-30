@@ -101,34 +101,13 @@ def _premarket_movers(n=6) -> list[dict]:
     return rows[:n]
 
 
-def _news(limit=8) -> list[dict]:
-    seen, out = set(), []
-    for t in config.NEWS_TICKERS:
-        try:
-            items = yf.Ticker(t).news or []
-        except Exception:
-            continue
-        for it in items:
-            x = _item(it)
-            if not x or x["title"] in seen:
-                continue
-            seen.add(x["title"])
-            out.append(x)
-            if len(out) >= limit:
-                return out
-    return out
-
-
-def _item(it) -> dict | None:
-    c = it.get("content", it)
-    title = c.get("title")
-    if not title:
-        return None
-    prov = c.get("provider", {})
-    return {"title": title.strip(),
-            "summary": (c.get("summary") or "")[:400],
-            "publisher": prov.get("displayName") if isinstance(prov, dict) else c.get("publisher"),
-            "published": c.get("pubDate") or c.get("displayTime") or ""}
+def _news(limit=6) -> list[dict]:
+    from .news import top_stories
+    try:
+        return top_stories(config.NEWS_TICKERS, limit=limit)
+    except Exception as e:
+        log.warning("news unavailable: %s", e)
+        return []
 
 
 def _earnings_today(d: date) -> list[str]:

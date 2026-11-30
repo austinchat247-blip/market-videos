@@ -131,13 +131,17 @@ def _list(items: list[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + ", and " + items[-1] if items else ""
 
 
-def _news_lines(data, n=4, with_summary=True) -> str:
-    out = []
-    for item in data.get("news", [])[:n]:
-        src = f"From {item['publisher']}: " if item.get("publisher") else ""
-        summ = f" {item['summary']}" if with_summary and item.get("summary") else ""
-        out.append(f"{src}{item['title'].rstrip('.')}.{summ}")
-    return " ".join(out)
+def _story(item: dict) -> str:
+    """Spoken one-to-two sentence summary with attribution."""
+    b = item.get("brief") or ""
+    if not b:
+        return ""
+    body = b[:-1] if b.endswith(".") else b
+    return f"{body}, according to {item['publisher']}."
+
+
+def _news_lines(data, n=4) -> str:
+    return " ".join(x for x in (_story(i) for i in data.get("news", [])[:n]) if x)
 
 
 def template_script(data: dict) -> dict:
@@ -147,16 +151,15 @@ def template_script(data: dict) -> dict:
     d = _d.fromisoformat(data["date"]).strftime("%A, %B %-d")
     nar = Narrator(data)
     segs = nar.recap() if data["kind"] == "recap" else nar.premarket()
-    # Fill the headlines segment with as much news as fits the time budget.
+    # Fill the stories segment with as many summaries as fit the time budget.
     used = sum(len(c.split()) for _, _, c in segs) + 40  # + outro
     budget = _word_target(data["kind"]) - used
-    best = "It was a relatively quiet day for market-moving headlines."
-    for n in range(1, 6):
-        for with_summary in (False, True):
-            cand = _news_lines(data, n, with_summary)
-            if cand and len(best.split()) < len(cand.split()) + 3 <= budget:
-                best = cand
-    segs.append(("headlines", "Top headlines", "Now, the headlines making news. " + best))
+    best, count = "It was a relatively quiet news day for the markets.", 0
+    for n in range(1, 5):
+        cand = _news_lines(data, n)
+        if cand and len(cand.split()) + 6 <= budget:
+            best, count = cand, n
+    segs.append(("headlines", "Top stories", "Now, the top stories. " + best if count else best))
     segs.append(("outro", config.BRAND,
                  ("That's your market recap. "
                   if data["kind"] == "recap" else
@@ -164,5 +167,9 @@ def template_script(data: dict) -> dict:
                  + "Thanks for watching. This video is for information only and is not investment advice."))
     order = SLIDE_TYPES[data["kind"]]
     segs.sort(key=lambda s: order.index(s[0]))
+    segments = [{"slide": a, "headline": b, "narration": c} for a, b, c in segs]
+    for s_ in segments:
+        if s_["slide"] == "headlines":
+            s_["count"] = count
     return {"title": f"{'Market Recap' if data['kind']=='recap' else 'Pre-Market Briefing'} - {d}",
-            "segments": [{"slide": a, "headline": b, "narration": c} for a, b, c in segs]}
+            "segments": segments}

@@ -69,5 +69,5 @@ WATCHLIST = [
     "MS", "PLTR", "UBER", "SHOP", "COIN", "MU", "PYPL", "SBUX", "T", "VZ",
 ]
 
-NEWS_TICKERS = ["SPY", "QQQ", "^GSPC"]
+NEWS_TICKERS = ["SPY", "QQQ", "DIA", "^GSPC", "^DJI", "^IXIC", "^TNX", "CL=F"]
 

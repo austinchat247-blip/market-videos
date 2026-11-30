@@ -5,3 +5,4 @@ anthropic>=0.70
 edge-tts>=6.1
 matplotlib>=3.8
 pillow>=10.0
+requests>=2.31
