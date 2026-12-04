@@ -84,15 +84,17 @@ def _fit(dr, text, size, max_w, bold=False, min_size=18):
 
 
 def _table(dr: ImageDraw.ImageDraw, rows: list[dict], x0=80, y0=240, width=W - 160, row_h=None,
-           name_key="name", bottom=H - 120):
-    """Name | price | %change rows. Font shrinks until every column fits with clear gaps."""
+           name_key="name", bottom=H - 120, fs_max=None, dry=False):
+    """Name | price | %change rows. Font shrinks until every column fits with clear gaps.
+    dry=True only returns the font size, so side-by-side tables can share one size."""
     if not rows:
-        dr.text((x0, y0), "Data unavailable", font=F(40), fill=MUTED)
-        return
+        if not dry:
+            dr.text((x0, y0), "Data unavailable", font=F(40), fill=MUTED)
+        return 99
     row_h = row_h or min(110, (bottom - y0) // len(rows))
     pad, gap = 28, 40
     names = [str(r.get(name_key) or r.get("ticker", "")) for r in rows]
-    names = [n if len(n) <= 22 else n[:21].rstrip() + "…" for n in names]
+    names = [n if len(n) <= 20 else n[:19].rstrip(" -") + "…" for n in names]
     prices = [r.get("price_str") or _fmt_price(r["price"]) for r in rows]
     pcts = [_fmt_pct(r["pct"]) for r in rows]
     fs = int(row_h * 0.42)
@@ -103,6 +105,10 @@ def _table(dr: ImageDraw.ImageDraw, rows: list[dict], x0=80, y0=240, width=W - 1
         if pad + nw + gap + pw + gap + cw + pad <= width:
             break
         fs -= 2
+    if fs_max:
+        fs = min(fs, fs_max)
+    if dry:
+        return fs
     pill_w = max(dr.textlength(t, font=F(fs, True)) for t in pcts) + fs * 1.2
     px1 = x0 + width - pad
     price_r = px1 - pill_w - gap
@@ -306,8 +312,10 @@ def render(seg: dict, data: dict, out: Path):
             lag = any(x["pct"] >= 0 for x in data["losers"])
             dr.text((1000, 220), "LAGGARDS" if lag else "TOP DECLINERS", font=F(30, True),
                     fill=MUTED if lag else DOWN)
-            _table(dr, data["gainers"], x0=80, y0=270, width=840, name_key="name")
-            _table(dr, data["losers"], x0=1000, y0=270, width=840, name_key="name")
+            fs = min(_table(dr, data["gainers"], width=840, y0=270, dry=True),
+                     _table(dr, data["losers"], width=840, y0=270, dry=True))   # same text size both sides
+            _table(dr, data["gainers"], x0=80, y0=270, width=840, name_key="name", fs_max=fs)
+            _table(dr, data["losers"], x0=1000, y0=270, width=840, name_key="name", fs_max=fs)
         else:
             earn = data.get("earnings_today") or []
             _table(dr, data.get("movers") or [], name_key="name", bottom=H - (230 if earn else 120))

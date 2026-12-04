@@ -14,12 +14,14 @@ log = logging.getLogger(__name__)
 
 # Markets searched, with the currency their market caps are reported in
 REGIONS = {
-    "us": "USD", "ca": "CAD", "br": "BRL", "mx": "MXN",
+    "us": "USD", "ca": "CAD", "br": "BRL",     # (Mexico skipped: its exchange re-lists foreign shares)
     "gb": "GBP", "fr": "EUR", "de": "EUR", "nl": "EUR", "ch": "CHF", "es": "EUR", "it": "EUR",
     "ie": "EUR", "be": "EUR", "dk": "DKK", "se": "SEK", "no": "NOK", "fi": "EUR",
     "jp": "JPY", "cn": "CNY", "hk": "HKD", "tw": "TWD", "kr": "KRW", "in": "INR", "sg": "SGD",
     "au": "AUD", "sa": "SAR", "ae": "AED", "id": "IDR", "za": "ZAR",
 }
+# Main exchanges only, where a region's screener results are crowded by re-listed foreign shares
+PRIMARY_EXCHANGES = {"us": ["NMS", "NYQ", "NGM", "NCM", "ASE"], "gb": ["LSE"], "de": ["GER"]}
 MIN_CAP_USD = 25e9          # gather everything above this, then keep the top N
 MAX_CAP_USD = 7e12          # anything above this is a data error
 
@@ -32,7 +34,9 @@ FRIENDLY = {"space exploration technologies": "SpaceX", "taiwan semiconductor ma
             "alphabet": "Alphabet", "meta platforms": "Meta", "berkshire hathaway": "Berkshire Hathaway",
             "saudi arabian oil": "Saudi Aramco", "the progressive": "Progressive",
             "the tjx companies": "TJX", "the home depot": "Home Depot", "the coca-cola": "Coca-Cola",
-            "the walt disney": "Disney", "the goldman sachs group": "Goldman Sachs"}
+            "the walt disney": "Disney", "the goldman sachs group": "Goldman Sachs",
+            "advanced micro devices": "AMD", "samsung electro-mechanics": "Samsung Electro-Mech",
+            "international business machines": "IBM", "exxonmobil": "ExxonMobil", "exxon mobil": "ExxonMobil"}
 _STOP = {"inc", "corp", "corporation", "co", "company", "ltd", "limited", "plc", "pbc", "ag", "se", "sa", "nv",
          "class", "adr", "ads", "gdr", "drn", "cdr", "the", "and", "of", "&", "group", "holdings", "holding"}
 
@@ -74,8 +78,10 @@ def _fx_to_usd(currencies: set[str]) -> dict[str, float]:
 def _screen_region(region: str, min_cap_local: float) -> list[dict]:
     import yfinance as yf
     from yfinance import EquityQuery
-    q = EquityQuery("and", [EquityQuery("eq", ["region", region]),
-                            EquityQuery("gt", ["intradaymarketcap", min_cap_local])])
+    parts = [EquityQuery("eq", ["region", region]), EquityQuery("gt", ["intradaymarketcap", min_cap_local])]
+    if region in PRIMARY_EXCHANGES:
+        parts.append(EquityQuery("is-in", ["exchange", *PRIMARY_EXCHANGES[region]]))
+    q = EquityQuery("and", parts)
     out, offset = [], 0
     while True:
         for attempt in range(3):
